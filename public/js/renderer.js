@@ -2,6 +2,7 @@
 // Renders MediaPipe person lock-on boxes, head/body zones, tracer beams originating from
 // the actual first-person weapon muzzle tip, AK-47 viewmodel, particles, rings, and reticle.
 
+import { Gun3DViewmodel } from './gun3d.js';
 import { WeaponViewmodel } from './viewmodel.js';
 
 function clamp(v, min, max) {
@@ -12,6 +13,7 @@ export class ARRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.gun3d = new Gun3DViewmodel(document.getElementById('gun3dCanvas'));
     this.viewmodel = new WeaponViewmodel();
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -48,12 +50,16 @@ export class ARRenderer {
   }
 
   isPointOnWeapon(sx, sy) {
+    if (this.gun3d.ready) return this.gun3d.isPointOnWeapon(sx, sy);
     return this.viewmodel.containsPoint(sx, sy);
   }
 
   triggerShotFX(weapon, team, targetX, targetY, hitCount = 1) {
-    this.viewmodel.triggerShot(weapon);
-    const muzzle = this.viewmodel.getMuzzleScreenPos(this.width, this.height);
+    if (this.gun3d.ready) this.gun3d.triggerShot(weapon);
+    else this.viewmodel.triggerShot(weapon);
+    const muzzle = this.gun3d.ready
+      ? this.gun3d.getMuzzleScreenPos()
+      : this.viewmodel.getMuzzleScreenPos(this.width, this.height);
     const startX = muzzle.x;
     const startY = muzzle.y;
     const teamColor = team === 'magenta' ? '#ff2bd6' : '#00f0ff';
@@ -274,7 +280,18 @@ export class ARRenderer {
     if (isPlaying) {
       this.drawVisorCorners(ctx, team);
       this.drawReticle(ctx, team, lockedTarget, lockedZone, reloadFrac, timeSec);
-      // Draw crisp first-person AK-47 / weapon viewmodel right in the player's hands!
+    }
+
+    if (this.gun3d.ready) {
+      this.gun3d.render({
+        weapon,
+        team,
+        reloading,
+        reloadFrac,
+        isPlaying,
+        dt,
+      });
+    } else if (isPlaying) {
       this.viewmodel.render(ctx, this.width, this.height, {
         weapon,
         team,
@@ -283,7 +300,6 @@ export class ARRenderer {
         timeSec,
       });
     } else {
-      // Show a preview AK-47 dimly framed behind the lobby so the gun vibe is immediate!
       ctx.save();
       ctx.globalAlpha = 0.45;
       this.viewmodel.render(ctx, this.width, this.height, {
