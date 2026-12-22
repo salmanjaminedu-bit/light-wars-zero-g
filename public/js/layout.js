@@ -1,17 +1,16 @@
-// Free Fire–style Custom HUD Drag-and-Drop & Scale Layout Manager.
-// Allows dragging and resizing every button with your finger and saves positions to localStorage.
+// Landscape Free Fire–style Custom HUD Drag-and-Drop & Scale Layout Manager.
+// Android 7 compatible (zero structuredClone).
 
-const LAYOUT_KEY = 'lw_ar_hud_layout_v1';
+const LAYOUT_KEY = 'lw_ar_hud_layout_v2';
 
-// Default ergonomic Free Fire layout (percentages of viewport width/height, zero overlap on portrait!)
 export const DEFAULT_LAYOUT = {
-  fire: { x: 83, y: 69, scale: 1.02 },
-  scope: { x: 14, y: 60, scale: 1.0 },
-  reload: { x: 14, y: 73, scale: 0.96 },
-  shield: { x: 14, y: 85, scale: 0.92 },
-  weapons: { x: 50, y: 84, scale: 0.88 },
-  score: { x: 50, y: 5, scale: 0.92 },
-  vitals: { x: 50, y: 94, scale: 0.92 },
+  score: { x: 50, y: 7, scale: 0.92 },
+  scope: { x: 10, y: 47, scale: 1.02 },
+  reload: { x: 10, y: 68, scale: 0.96 },
+  shield: { x: 10, y: 86, scale: 0.90 },
+  fire: { x: 89, y: 62, scale: 1.12 },
+  weapons: { x: 50, y: 83, scale: 0.92 },
+  vitals: { x: 50, y: 93, scale: 0.96 },
 };
 
 function cloneLayout(obj) {
@@ -47,8 +46,8 @@ export class HudLayoutManager {
       for (const key of Object.keys(DEFAULT_LAYOUT)) {
         if (parsed[key] && Number.isFinite(parsed[key].x) && Number.isFinite(parsed[key].y)) {
           merged[key] = {
-            x: Math.max(6, Math.min(94, parsed[key].x)),
-            y: Math.max(4, Math.min(96, parsed[key].y)),
+            x: Math.max(5, Math.min(95, parsed[key].x)),
+            y: Math.max(5, Math.min(95, parsed[key].y)),
             scale: Math.max(0.65, Math.min(1.5, parsed[key].scale || 1)),
           };
         }
@@ -107,9 +106,7 @@ export class HudLayoutManager {
       this.save();
       this.setEditMode(false);
     });
-
     this.resetBtn?.addEventListener('click', () => this.reset());
-
     this.sizeSlider?.addEventListener('input', () => {
       const cfg = this.layout[this.selectedId];
       if (!cfg) return;
@@ -125,8 +122,7 @@ export class HudLayoutManager {
         const id = el.dataset.hudId;
         this.selectedId = id;
         this.dragState = {
-          id,
-          el,
+          id, el,
           startX: e.clientX,
           startY: e.clientY,
           origX: this.layout[id].x,
@@ -141,8 +137,8 @@ export class HudLayoutManager {
       const dxPct = ((e.clientX - this.dragState.startX) / Math.max(1, window.innerWidth)) * 100;
       const dyPct = ((e.clientY - this.dragState.startY) / Math.max(1, window.innerHeight)) * 100;
       const cfg = this.layout[this.dragState.id];
-      cfg.x = Math.max(6, Math.min(94, this.dragState.origX + dxPct));
-      cfg.y = Math.max(4, Math.min(96, this.dragState.origY + dyPct));
+      cfg.x = Math.max(5, Math.min(95, this.dragState.origX + dxPct));
+      cfg.y = Math.max(5, Math.min(95, this.dragState.origY + dyPct));
       this.dragState.el.style.left = `${cfg.x.toFixed(1)}%`;
       this.dragState.el.style.top = `${cfg.y.toFixed(1)}%`;
     }, { passive: true });

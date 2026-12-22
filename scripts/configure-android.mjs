@@ -1,5 +1,8 @@
-// Patches the generated Capacitor Android project for Android 7.0+ (API 24),
-// hardware-accelerated WebView, CAMERA/VIBRATE/INTERNET permissions, and screen-on gameplay.
+// Patches the generated Capacitor Android project for:
+//   - Android 7.0+ (API 24) compatibility & hardware acceleration
+//   - Forced sensorLandscape orientation for Free Fire–style two-thumb AR play
+//   - CAMERA, VIBRATE, INTERNET permissions + optional gyroscope/accelerometer features
+//   - WebView hardware layer & media playback optimization
 
 import fs from 'fs';
 import path from 'path';
@@ -52,10 +55,20 @@ for (const [key, pair] of appAttrs) {
   }
 }
 
-fs.writeFileSync(manifestPath, manifest, 'utf8');
-console.log('Patched AndroidManifest.xml with CAMERA, sensors, hardwareAccelerated, and largeHeap.');
+// Lock MainActivity to sensorLandscape so players rotate phone sideways like Free Fire / PUBG!
+if (manifest.includes('android:screenOrientation=')) {
+  manifest = manifest.replace(/android:screenOrientation="[^"]*"/, 'android:screenOrientation="sensorLandscape"');
+} else {
+  manifest = manifest.replace(
+    '<activity',
+    '<activity\n            android:screenOrientation="sensorLandscape"'
+  );
+}
 
-// Ensure minSdkVersion supports Android 7.0 (API 24) cleanly.
+fs.writeFileSync(manifestPath, manifest, 'utf8');
+console.log('Patched AndroidManifest.xml (sensorLandscape, CAMERA, sensors, hardwareAccelerated, largeHeap).');
+
+// Ensure minSdkVersion = 24 (Android 7.0 Nougat) in variables.gradle.
 const varsPath = path.join(process.cwd(), 'android', 'variables.gradle');
 if (fs.existsSync(varsPath)) {
   let vars = fs.readFileSync(varsPath, 'utf8');
@@ -64,7 +77,7 @@ if (fs.existsSync(varsPath)) {
   console.log('Verified minSdkVersion = 24 (Android 7.0+) in variables.gradle.');
 }
 
-// Update display app name
+// Update app display name
 const stringsPath = path.join(process.cwd(), 'android', 'app', 'src', 'main', 'res', 'values', 'strings.xml');
 if (fs.existsSync(stringsPath)) {
   let strings = fs.readFileSync(stringsPath, 'utf8');
@@ -77,7 +90,7 @@ if (fs.existsSync(stringsPath)) {
   }
 }
 
-// Patch MainActivity.java: keep screen on + optimize WebView media & cache performance.
+// Patch MainActivity.java: keep screen on + optimize WebView hardware rendering.
 const javaRoot = path.join(process.cwd(), 'android', 'app', 'src', 'main', 'java');
 function findMainActivity(dir) {
   if (!fs.existsSync(dir)) return null;
@@ -100,6 +113,7 @@ if (mainActivityPath) {
   const pkg = pkgMatch ? pkgMatch[1] : 'com.lightwars.zerog';
   const patched = `package ${pkg};
 
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -111,7 +125,17 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Immersive full-screen landscape experience
+        getWindow().getDecorView().setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        );
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView wv = this.bridge.getWebView();
             wv.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -124,5 +148,5 @@ public class MainActivity extends BridgeActivity {
 }
 `;
   fs.writeFileSync(mainActivityPath, patched, 'utf8');
-  console.log('Patched MainActivity.java with FLAG_KEEP_SCREEN_ON and WebView hardware acceleration.');
+  console.log('Patched MainActivity.java (sensorLandscape, immersive fullscreen, keep screen on, WebView accel).');
 }

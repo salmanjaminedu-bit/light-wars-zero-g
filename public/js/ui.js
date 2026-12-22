@@ -114,6 +114,11 @@ export class UIController {
     this.qualityPicker = $('qualityPicker');
     this.gunModePicker = $('gunModePicker');
     this.aiTogglePicker = $('aiTogglePicker');
+    this.aiModelPicker = $('aiModelPicker');
+    this.aiSensPicker = $('aiSensPicker');
+    this.diagText = $('diagText');
+    this.retryAiBtn = $('retryAiBtn');
+    this.rotateOverlay = $('rotateOverlay');
     this.gyroSensSlider = $('gyroSensSlider');
     this.gyroSensVal = $('gyroSensVal');
     this.scopeSensSlider = $('scopeSensSlider');
@@ -154,6 +159,8 @@ export class UIController {
     this.setSegActive(this.qualityPicker, 'quality', s.quality);
     this.setSegActive(this.gunModePicker, 'gunmode', s.gunMode);
     this.setSegActive(this.aiTogglePicker, 'ai', s.aiEnabled ? '1' : '0');
+    this.setSegActive(this.aiModelPicker, 'aimodel', s.aiModel || 'lite0');
+    this.setSegActive(this.aiSensPicker, 'aisens', Number(s.aiThreshold || 0.4).toFixed(2));
     this.setSegActive(this.reloadSensPicker, 'rsens', s.reloadMode);
     this.gyroSensSlider.value = String(Math.round(s.gyroSens * 10));
     this.gyroSensVal.textContent = `${s.gyroSens.toFixed(1)}x`;
@@ -222,6 +229,15 @@ export class UIController {
       const b = e.target.closest('button[data-ai]');
       if (b) { this.setSegActive(this.aiTogglePicker, 'ai', b.dataset.ai); this.cb.onSettingChange?.({ aiEnabled: b.dataset.ai === '1' }); }
     });
+    this.aiModelPicker?.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-aimodel]');
+      if (b) { this.setSegActive(this.aiModelPicker, 'aimodel', b.dataset.aimodel); this.cb.onSettingChange?.({ aiModel: b.dataset.aimodel }); }
+    });
+    this.aiSensPicker?.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-aisens]');
+      if (b) { this.setSegActive(this.aiSensPicker, 'aisens', b.dataset.aisens); this.cb.onSettingChange?.({ aiThreshold: Number(b.dataset.aisens) }); }
+    });
+    this.retryAiBtn?.addEventListener('click', () => this.cb.onRetryAI?.());
     this.reloadSensPicker.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-rsens]');
       if (b) { this.setSegActive(this.reloadSensPicker, 'rsens', b.dataset.rsens); this.cb.onSettingChange?.({ reloadMode: b.dataset.rsens }); }
@@ -338,6 +354,14 @@ export class UIController {
   setDbStatus(fs) {
     this.dbStatus.textContent = !fs ? 'DB: Local Solo' : fs.enabled ? 'DB: Firestore LIVE' : 'DB: Memory Mode';
   }
+  setDiagnostics(text) {
+    if (this.diagText) this.diagText.textContent = text;
+  }
+  updateRotatePrompt() {
+    if (!this.rotateOverlay) return;
+    const isPortraitMobile = window.innerHeight > window.innerWidth && window.innerWidth < 720;
+    this.rotateOverlay.classList.toggle('hidden', !(isPortraitMobile && this.mode !== 'lobby'));
+  }
   setPing(ms) { this.pingBadge.textContent = `${ms}ms`; }
   setAiStatus(txt) { this.aiStatusChip.textContent = txt; }
   setHoloActive(a) { this.holoBtn.classList.toggle('active', a); }
@@ -374,6 +398,7 @@ export class UIController {
     document.querySelectorAll('.mp-only,.host-only').forEach((el) => el.classList.add('hidden'));
     document.querySelectorAll('.solo-only').forEach((el) => el.classList.remove('hidden'));
     this.setScoreboardOpen(false);
+    this.updateRotatePrompt();
   }
 
   enterMultiplayer({ code, playerId, team, state }) {
@@ -401,6 +426,7 @@ export class UIController {
     this.setScopeActive(false);
     this.setScoreboardOpen(false);
     this.updateMultiplayerState(state);
+    this.updateRotatePrompt();
   }
 
   leaveToLobby() {
@@ -414,6 +440,7 @@ export class UIController {
     this.cameraErrorBanner.classList.add('hidden');
     this.lobbyOverlay.classList.remove('hidden');
     this.setScopeActive(false);
+    this.updateRotatePrompt();
   }
 
   setScoreboardOpen(o) { this.scoreboardModal.classList.toggle('hidden', !o); }

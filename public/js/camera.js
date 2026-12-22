@@ -1,5 +1,5 @@
-// Adaptive back/front camera controller tuned for low-lag Android 7+ performance
-// and smooth Scope/ADS zoom magnification.
+// Adaptive back/front camera controller with Android 7+ low-lag presets,
+// Scope/ADS zoom, and automatic frozen-frame / disconnect failure detection!
 
 export function vibrate(pattern) {
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -12,14 +12,21 @@ export function vibrate(pattern) {
 }
 
 export class CameraController {
-  constructor(videoEl) {
+  constructor(videoEl, { onFailure } = {}) {
     this.video = videoEl;
+    this.onFailure = onFailure || (() => {});
     this.stream = null;
     this.facingMode = 'environment';
     this.active = false;
+    this.status = 'IDLE'; // 'IDLE' | 'OK' | 'FROZEN' | 'DISCONNECTED' | 'ERROR'
     this.error = null;
     this.zoom = 1;
     this.quality = 'smooth';
+
+    // Frozen-frame watchdog
+    this.watchdogHandle = null;
+    this.lastVideoTime = -1;
+    this.stalledSince = 0;
   }
 
   get isMirrored() {
@@ -28,7 +35,6 @@ export class CameraController {
 
   setZoom(zoom = 1) {
     const z = Math.max(1, Math.min(2.6, zoom));
-    if (Math.abs(z - this.zoom) < 0.01) return;
     this.zoom = z;
     const mirror = this.isMirrored ? 'scaleX(-1) ' : '';
     this.video.style.transform = `${mirror}scale(${z.toFixed(3)})`;
@@ -49,13 +55,51 @@ export class CameraController {
         { video: true, audio: false },
       ];
     }
-    // Smooth / Android 7 mode: 640x480 has 4x fewer pixels than 720p -> dramatically less lag!
     return [
       { video: { facingMode: { ideal: facingMode }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } }, audio: false },
       { video: { facingMode: { ideal: facingMode }, width: { ideal: 480 }, height: { ideal: 360 } }, audio: false },
       { video: { facingMode }, audio: false },
       { video: true, audio: false },
     ];
+  }
+
+  startWatchdog() {
+    this.stopWatchdog();
+    this.lastVideoTime = -1;
+    this.stalledSince = 0;
+
+    this.watchdogHandle = setInterval(() => {
+      if (!this.active || !this.stream) return;
+      const track = this.stream.getVideoTracks()[0];
+      if (!track || track.readyState === 'ended') {
+        this.status = 'DISCONNECTED';
+        this.error = 'Camera stream stopped. Tap Retry to reconnect.';
+        this.active = false;
+        this.onFailure(this.error, 'DISCONNECTED');
+        return;
+      }
+
+      const ct = this.video.currentTime;
+      if (ct === this.lastVideoTime) {
+        if (!this.stalledSince) this.stalledSince = Date.now();
+        else if (Date.now() - this.stalledSince > 3200) {
+          this.status = 'FROZEN';
+          this.error = 'Camera feed froze. Tap Retry to restart.';
+          this.onFailure(this.error, 'FROZEN');
+        }
+      } else {
+        this.lastVideoTime = ct;
+        this.stalledSince = 0;
+        this.status = 'OK';
+      }
+    }, 1200);
+  }
+
+  stopWatchdog() {
+    if (this.watchdogHandle) {
+      clearInterval(this.watchdogHandle);
+      this.watchdogHandle = null;
+    }
   }
 
   async start(facingMode = this.facingMode, quality = this.quality) {
@@ -65,11 +109,11 @@ export class CameraController {
     this.error = null;
 
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-      const msg = window.isSecureContext
+      this.status = 'ERROR';
+      this.error = window.isSecureContext
         ? 'Camera API is unavailable on this browser.'
         : 'Camera requires HTTPS or the Android APK.';
-      this.error = msg;
-      return { ok: false, error: msg };
+      return { ok: false, error: this.error };
     }
 
     const attempts = this.getConstraintsForQuality(facingMode, quality);
@@ -78,29 +122,40 @@ export class CameraController {
       try {
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
         this.stream = stream;
+        const track = stream.getVideoTracks()[0];
+        if (track) {
+          track.addEventListener('ended', () => {
+            if (this.active) {
+              this.status = 'DISCONNECTED';
+              this.active = false;
+              this.error = 'Camera disconnected. Tap Retry.';
+              this.onFailure(this.error, 'DISCONNECTED');
+            }
+          });
+        }
         this.video.srcObject = stream;
         this.video.classList.toggle('mirror', this.isMirrored);
-        const mirror = this.isMirrored ? 'scaleX(-1) ' : '';
-        this.video.style.transform = `${mirror}scale(${this.zoom.toFixed(3)})`;
+        this.setZoom(this.zoom);
         await this.video.play();
         this.active = true;
+        this.status = 'OK';
+        this.startWatchdog();
         return { ok: true, facingMode: this.facingMode };
       } catch (err) {
         lastErr = err;
-        if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
-          break;
-        }
+        if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) break;
       }
     }
 
+    this.status = 'ERROR';
     let message = 'Could not access camera.';
     if (lastErr) {
       if (lastErr.name === 'NotAllowedError' || lastErr.name === 'PermissionDeniedError') {
-        message = 'Camera permission denied. Allow camera access and tap Retry.';
+        message = 'Camera permission denied. Allow Camera in Android App Settings and tap Retry.';
       } else if (lastErr.name === 'NotFoundError' || lastErr.name === 'DevicesNotFoundError') {
         message = 'No camera detected on this device.';
       } else if (lastErr.name === 'NotReadableError') {
-        message = 'Camera is in use by another app.';
+        message = 'Camera is currently busy in another app.';
       } else if (lastErr.message) {
         message = lastErr.message;
       }
@@ -116,12 +171,14 @@ export class CameraController {
   }
 
   stop() {
+    this.stopWatchdog();
     if (this.stream) {
       for (const track of this.stream.getTracks()) track.stop();
       this.stream = null;
     }
     this.video.srcObject = null;
     this.active = false;
+    this.status = 'IDLE';
     this.zoom = 1;
     this.video.style.transform = this.isMirrored ? 'scaleX(-1)' : '';
   }

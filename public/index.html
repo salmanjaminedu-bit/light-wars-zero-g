@@ -20,6 +20,15 @@
   <!-- Toasts -->
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
+  <!-- Landscape Rotate Prompt (Web browser portrait only; APK locks to sensorLandscape!) -->
+  <div id="rotateOverlay" class="rotate-overlay hidden">
+    <div class="rotate-card panel">
+      <div class="rotate-icon">&#x21BB;</div>
+      <h2>ROTATE PHONE</h2>
+      <p>Play in <strong>Landscape</strong> mode for full 3D AK-47 hands &amp; Free Fire controls.</p>
+    </div>
+  </div>
+
   <!-- LOBBY OVERLAY -->
   <div id="lobbyOverlay" class="overlay lobby-overlay">
     <div class="lobby-card panel">
@@ -156,7 +165,7 @@
 
     <!-- LEFT SIDE DRAGGABLE CONTROLS (Scope / Reload / Shield) -->
     <button id="scopeBtn" type="button" class="hud-draggable ff-btn ff-scope" data-hud-id="scope" aria-label="Scope">
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="12" cy="12" r="8"></circle>
         <line x1="12" y1="2" x2="12" y2="6"></line>
         <line x1="12" y1="18" x2="12" y2="22"></line>
@@ -164,14 +173,17 @@
         <line x1="18" y1="12" x2="22" y2="12"></line>
         <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
       </svg>
+      <span class="ff-sub">SCOPE</span>
     </button>
 
     <button id="reloadBtn" type="button" class="hud-draggable ff-btn ff-reload" data-hud-id="reload" aria-label="Reload">
       <span>RLD</span>
+      <span class="ff-sub">TILT</span>
     </button>
 
     <button id="shieldBtn" type="button" class="hud-draggable ff-btn ff-shield" data-hud-id="shield" aria-label="Shield">
       <span>SHD</span>
+      <span class="ff-sub">+35</span>
     </button>
 
     <!-- RIGHT SIDE BIG FREE FIRE SHOOT BUTTON (Draggable) -->
@@ -279,7 +291,7 @@
         <div class="setting-group">
           <span class="field-label">Weapon View</span>
           <div class="segmented" id="gunModePicker">
-            <button type="button" class="seg-btn active" data-gunmode="3d">3D AK-47</button>
+            <button type="button" class="seg-btn active" data-gunmode="3d">3D Hands</button>
             <button type="button" class="seg-btn" data-gunmode="2d">2D Fast</button>
           </div>
         </div>
@@ -290,6 +302,29 @@
             <button type="button" class="seg-btn" data-ai="0">OFF</button>
           </div>
         </div>
+      </div>
+
+      <div class="setting-row-2">
+        <div class="setting-group">
+          <span class="field-label">AI Model (Offline)</span>
+          <div class="segmented" id="aiModelPicker">
+            <button type="button" class="seg-btn active" data-aimodel="lite0">Lite0 Fast</button>
+            <button type="button" class="seg-btn" data-aimodel="lite2">Lite2 Pro</button>
+          </div>
+        </div>
+        <div class="setting-group">
+          <span class="field-label">Detect Sensitivity</span>
+          <div class="segmented" id="aiSensPicker">
+            <button type="button" class="seg-btn" data-aisens="0.30">High</button>
+            <button type="button" class="seg-btn active" data-aisens="0.40">Med</button>
+            <button type="button" class="seg-btn" data-aisens="0.55">Strict</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="diagBox" class="diag-box">
+        <span id="diagText">FPS: -- | AI: -- | Cam: -- | Sensor: --</span>
+        <button id="retryAiBtn" type="button" class="btn btn-outline btn-xs">Retry AI</button>
       </div>
 
       <div class="setting-group">

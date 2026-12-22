@@ -24,10 +24,13 @@ function detectDefaultQuality() {
 }
 
 function loadSettings() {
+  const defaultQuality = detectDefaultQuality();
   const defaults = {
-    quality: detectDefaultQuality(),
+    quality: defaultQuality,
     gunMode: '3d',
     aiEnabled: true,
+    aiModel: defaultQuality === 'smooth' ? 'lite0' : 'lite2',
+    aiThreshold: 0.40,
     gyroSens: 1.2,
     scopeGyroSens: 0.7,
     reloadMode: 'normal',
@@ -54,7 +57,11 @@ const videoEl = document.getElementById('cameraVideo');
 const canvasEl = document.getElementById('arCanvas');
 
 const audio = new SoundEngine();
-const camera = new CameraController(videoEl);
+const camera = new CameraController(videoEl, {
+  onFailure: (msg, code) => {
+    ui.showCameraError(`${code}: ${msg}`);
+  },
+});
 const renderer = new ARRenderer(canvasEl, settings.quality);
 renderer.setGunMode(settings.gunMode);
 const solo = new SoloEngine();
@@ -97,7 +104,11 @@ const detector = new PersonDetector({
   onStatus: (text) => ui.setAiStatus(text),
 });
 detector.setQuality(settings.quality);
+detector.modelKey = settings.aiModel || 'lite0';
+detector.scoreThreshold = Number(settings.aiThreshold) || 0.40;
 detector.enabled = settings.aiEnabled;
+
+window.addEventListener('resize', () => ui.updateRotatePrompt());
 
 function toggleMute() {
   audio.unlock();
@@ -120,6 +131,13 @@ function applySettingsPatch(patch) {
   }
   if (patch.aiEnabled !== undefined) {
     detector.setEnabled(settings.aiEnabled);
+  }
+  if (patch.aiModel) {
+    detector.setModel(settings.aiModel);
+    ui.toast(`AI Model: ${patch.aiModel === 'lite2' ? 'Lite2 Accurate' : 'Lite0 Fast'}`);
+  }
+  if (patch.aiThreshold !== undefined) {
+    detector.setThreshold(settings.aiThreshold);
   }
   if (patch.gyroSens !== undefined || patch.scopeGyroSens !== undefined || patch.reloadMode !== undefined) {
     motion.configure(settings);
@@ -239,6 +257,13 @@ const ui = new UIController({
     if (isDown) tryFire();
   },
   onSelectEnemy: (tid) => { selectedEnemyId = tid; },
+  onRetryAI: () => {
+    detector.enabled = true;
+    settings.aiEnabled = true;
+    saveSettings(settings);
+    detector.retry();
+    ui.toast('Retrying AI detection...');
+  },
   onCustomizeHud: () => hudLayout.setEditMode(true),
   onFetchLeaderboard: async () => { ui.renderLeaderboard(await network.fetchLeaderboard()); },
   getSettings: () => ({ ...settings, serverUrl: getEffectiveServerUrl() }),
@@ -302,6 +327,14 @@ async function enterMultiplayerRoom(res) {
 }
 
 async function startARVision() {
+  // Ask mobile browsers to rotate into landscape (Capacitor APK is locked to sensorLandscape!)
+  try {
+    if (screen.orientation && typeof screen.orientation.lock === 'function') {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  } catch { /* ignore */ }
+  ui.updateRotatePrompt();
+
   motion.enable();
   const res = await camera.start('environment', settings.quality);
   if (res.ok) ui.hideCameraError();
@@ -310,6 +343,18 @@ async function startARVision() {
   if (settings.aiEnabled) detector.load();
   else ui.setAiStatus('AI: OFF (MAX FPS)');
 }
+
+// Live FPS & Failure Diagnostics updater (runs cleanly once per second, zero lag!)
+let fpsFrames = 0;
+let fpsLastAt = performance.now();
+let currentFps = 0;
+setInterval(() => {
+  const d = detector.getDiagnostics();
+  const errTail = d.lastError ? ` | Err: ${d.lastError.slice(0, 26)}` : '';
+  ui.setDiagnostics(
+    `FPS:${currentFps} | AI:${d.aiState}(${d.avgMs}ms/${d.failures}f) | Cam:${camera.status} | Gyro:${motion.active ? 'OK' : 'OFF'}${errTail}`
+  );
+}, 1000);
 
 function triggerReload({ fromMotion = false } = {}) {
   if (mode === 'lobby') return;
@@ -469,6 +514,12 @@ function loop(nowMs) {
   const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
   lastFrameMs = nowMs;
   const timeSec = nowMs * 0.001;
+  fpsFrames += 1;
+  if (nowMs - fpsLastAt >= 1000) {
+    currentFps = Math.round((fpsFrames * 1000) / (nowMs - fpsLastAt));
+    fpsFrames = 0;
+    fpsLastAt = nowMs;
+  }
 
   if (mode !== 'lobby') {
     const mSample = motion.sample(dt, scoped);
