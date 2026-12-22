@@ -3,6 +3,7 @@
 
 export const SERVER_URL_KEY = 'lw_ar_server_url';
 export const NICK_KEY = 'lw_ar_nickname';
+export const DEFAULT_SERVER_URL = 'https://light-wars-zero-g.onrender.com';
 
 export const COMBAT = {
   maxHp: 100,
@@ -129,6 +130,6 @@ export function saveServerUrl(url) {
 export function getEffectiveServerUrl() {
   const saved = getSavedServerUrl();
   if (saved) return saved;
-  if (isCapacitorNative()) return '';
+  if (isCapacitorNative()) return DEFAULT_SERVER_URL;
   return window.location.origin;
 }
