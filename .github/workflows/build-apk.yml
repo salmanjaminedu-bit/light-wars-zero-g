@@ -1,0 +1,78 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Bundle Socket.io client into public/vendor
+        run: |
+          mkdir -p public/vendor
+          cp node_modules/socket.io/client-dist/socket.io.min.js public/vendor/socket.io.min.js
+
+      - name: Add Capacitor Android platform
+        run: |
+          npx cap add android
+          node scripts/configure-android.mjs
+          npx cap sync android
+
+      - name: Build Debug APK with Gradle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk LightWars-ZeroG-AR.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LightWars-ZeroG-AR-APK
+          path: LightWars-ZeroG-AR.apk
+          retention-days: 30
+
+      - name: Publish latest GitHub Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: Light Wars Zero-G AR (Latest APK)
+          body: |
+            Automated Android APK build for **Light Wars: Zero-G AR** (MediaPipe Person Detection + Back Camera + Socket.io Multiplayer + Firestore).
+
+            Download `LightWars-ZeroG-AR.apk`, enable "Install unknown apps" on your Android phone, and install!
+          files: LightWars-ZeroG-AR.apk
+          prerelease: false
+          make_latest: true

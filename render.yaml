@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: light-wars-zero-g
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --no-frozen-lockfile
+    startCommand: pnpm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false

@@ -1,0 +1,14 @@
+{
+  "appId": "com.lightwars.zerog",
+  "appName": "Light Wars Zero-G AR",
+  "webDir": "public",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#04070f"
+  }
+}

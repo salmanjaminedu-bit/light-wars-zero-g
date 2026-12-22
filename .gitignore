@@ -1,0 +1,12 @@
+node_modules/
+android/
+.env
+.env.*
+*.log
+.DS_Store
+serviceAccount*.json
+*firebase-adminsdk*.json
+google-services.json
+*.keystore
+*.jks
+*.apk
