@@ -1,6 +1,8 @@
 // Transparent 60 FPS AR HUD Canvas overlay drawn directly on top of the live camera feed.
-// Renders MediaPipe person lock-on boxes, head/body zones, laser tracers, railgun beams,
-// holo-drone silhouettes, particles, shock rings, floating damage text, and center reticle.
+// Renders MediaPipe person lock-on boxes, head/body zones, tracer beams originating from
+// the actual first-person weapon muzzle tip, AK-47 viewmodel, particles, rings, and reticle.
+
+import { WeaponViewmodel } from './viewmodel.js';
 
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
@@ -10,6 +12,7 @@ export class ARRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.viewmodel = new WeaponViewmodel();
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -18,15 +21,13 @@ export class ARRenderer {
     this.particles = [];
     this.rings = [];
     this.floatTexts = [];
-    this.flashTargets = new Map(); // targetId -> sec remaining
+    this.flashTargets = new Map();
 
     this.shakeMag = 0;
     this.bloom = 0;
     this.hitMarkerTimer = 0;
-    this.hitMarkerMode = 'body'; // 'body' | 'shield' | 'head' | 'kill'
+    this.hitMarkerMode = 'body';
     this.damageFlash = 0;
-    this.muzzleFlash = 0;
-    this.muzzleColor = '#00f0ff';
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -43,21 +44,46 @@ export class ARRenderer {
   }
 
   getReticle() {
-    return { x: this.width * 0.5, y: this.height * 0.46 };
+    return { x: this.width * 0.5, y: this.height * 0.42 };
+  }
+
+  isPointOnWeapon(sx, sy) {
+    return this.viewmodel.containsPoint(sx, sy);
   }
 
   triggerShotFX(weapon, team, targetX, targetY, hitCount = 1) {
-    const startX = this.width * 0.5;
-    const startY = this.height * 0.96;
+    this.viewmodel.triggerShot(weapon);
+    const muzzle = this.viewmodel.getMuzzleScreenPos(this.width, this.height);
+    const startX = muzzle.x;
+    const startY = muzzle.y;
     const teamColor = team === 'magenta' ? '#ff2bd6' : '#00f0ff';
 
+    if (weapon === 'ak47') {
+      const ox = (Math.random() - 0.5) * 14;
+      const oy = (Math.random() - 0.5) * 12;
+      this.beams.push({
+        x1: startX,
+        y1: startY,
+        x2: targetX + ox,
+        y2: targetY + oy,
+        color: '#fff4c2',
+        outer: '#ff8e24',
+        width: 4.2,
+        life: 0.085,
+        maxLife: 0.085,
+      });
+      this.shakeMag = Math.max(this.shakeMag, 5.2);
+      this.bloom = Math.min(22, this.bloom + 7);
+      if (hitCount > 0) this.spawnSparks(targetX + ox, targetY + oy, '#ffae3d', 6, 210);
+      return;
+    }
+
     if (weapon === 'scatter') {
-      const rays = 5;
-      for (let i = 0; i < rays; i++) {
+      for (let i = 0; i < 5; i++) {
         const ox = (Math.random() - 0.5) * 90;
         const oy = (Math.random() - 0.5) * 70;
         this.beams.push({
-          x1: startX + (i - 2) * 8,
+          x1: startX,
           y1: startY,
           x2: targetX + ox,
           y2: targetY + oy,
@@ -68,9 +94,7 @@ export class ARRenderer {
           maxLife: 0.16,
         });
       }
-      this.muzzleColor = '#ff9d42';
-      this.muzzleFlash = 0.14;
-      this.shakeMag = Math.max(this.shakeMag, 8);
+      this.shakeMag = Math.max(this.shakeMag, 8.5);
       this.bloom = Math.min(24, this.bloom + 14);
       return;
     }
@@ -88,8 +112,6 @@ export class ARRenderer {
         maxLife: 0.38,
       });
       this.rings.push({ x: targetX, y: targetY, color: '#ffffff', r0: 8, r1: 72, life: 0.3, maxLife: 0.3, w: 3.5 });
-      this.muzzleColor = '#ffffff';
-      this.muzzleFlash = 0.2;
       this.shakeMag = Math.max(this.shakeMag, 12);
       this.bloom = Math.min(26, this.bloom + 18);
       return;
@@ -108,19 +130,14 @@ export class ARRenderer {
       life: weapon === 'smg' ? 0.08 : 0.13,
       maxLife: weapon === 'smg' ? 0.08 : 0.13,
     });
-    this.muzzleColor = weapon === 'smg' ? '#a8ff60' : teamColor;
-    this.muzzleFlash = 0.08;
     this.shakeMag = Math.max(this.shakeMag, weapon === 'smg' ? 2.5 : 4.2);
     this.bloom = Math.min(20, this.bloom + (weapon === 'smg' ? 4 : 6.5));
-    if (hitCount > 0) {
-      this.spawnSparks(targetX + ox, targetY + oy, this.muzzleColor, 5, 190);
-    }
+    if (hitCount > 0) this.spawnSparks(targetX + ox, targetY + oy, weapon === 'smg' ? '#a8ff60' : teamColor, 5, 190);
   }
 
   triggerHitFX(x, y, { headshot = false, shield = false, kill = false, damage = 0, label = '' } = {}) {
     this.hitMarkerTimer = kill ? 0.3 : 0.17;
     this.hitMarkerMode = kill ? 'kill' : headshot ? 'head' : shield ? 'shield' : 'body';
-
     const color = kill ? '#ff4d6d' : headshot ? '#ffcb3b' : shield ? '#55d8ff' : '#ffffff';
     this.spawnSparks(x, y, color, kill ? 22 : headshot ? 14 : 9, kill ? 320 : 220);
 
@@ -170,6 +187,7 @@ export class ARRenderer {
   }
 
   update(dt) {
+    this.viewmodel.update(dt);
     for (let i = this.beams.length - 1; i >= 0; i--) {
       this.beams[i].life -= dt;
       if (this.beams[i].life <= 0) this.beams.splice(i, 1);
@@ -210,7 +228,6 @@ export class ARRenderer {
     this.bloom = Math.max(0, this.bloom - dt * 42);
     this.hitMarkerTimer = Math.max(0, this.hitMarkerTimer - dt);
     this.damageFlash = Math.max(0, this.damageFlash - dt * 2.4);
-    this.muzzleFlash = Math.max(0, this.muzzleFlash - dt);
   }
 
   render({
@@ -218,8 +235,10 @@ export class ARRenderer {
     lockedTarget = null,
     lockedZone = null,
     vitalsMap = null,
+    weapon = 'ak47',
     team = 'cyan',
     reloadFrac = 0,
+    reloading = false,
     isPlaying = false,
     cameraActive = false,
     timeSec = 0,
@@ -230,7 +249,6 @@ export class ARRenderer {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.width, this.height);
 
-    // Subtle sci-fi backdrop grid when camera is inactive (e.g. before permission granted)
     if (!cameraActive) {
       this.drawFallbackGrid(ctx, timeSec);
     }
@@ -241,40 +259,41 @@ export class ARRenderer {
     ctx.save();
     ctx.translate(sx, sy);
 
-    // Draw detected people & optional Holo-Drones
     for (const t of targets) {
       const isLocked = lockedTarget && lockedTarget.id === t.id;
       const vitals = vitalsMap ? vitalsMap.get(t.id) : null;
       this.drawTargetBox(ctx, t, { isLocked, lockedZone: isLocked ? lockedZone : null, vitals, team, timeSec });
     }
 
-    // Additive laser beams & FX
     this.drawBeams(ctx);
     this.drawRings(ctx);
     this.drawParticles(ctx);
-
-    if (this.muzzleFlash > 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const gx = this.width * 0.5;
-      const gy = this.height * 0.96;
-      const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, 90);
-      g.addColorStop(0, this.muzzleColor);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.globalAlpha = clamp(this.muzzleFlash * 5, 0, 0.7);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(gx, gy, 90, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
     this.drawFloatTexts(ctx);
     ctx.restore();
 
     if (isPlaying) {
       this.drawVisorCorners(ctx, team);
       this.drawReticle(ctx, team, lockedTarget, lockedZone, reloadFrac, timeSec);
+      // Draw crisp first-person AK-47 / weapon viewmodel right in the player's hands!
+      this.viewmodel.render(ctx, this.width, this.height, {
+        weapon,
+        team,
+        reloadFrac,
+        reloading,
+        timeSec,
+      });
+    } else {
+      // Show a preview AK-47 dimly framed behind the lobby so the gun vibe is immediate!
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      this.viewmodel.render(ctx, this.width, this.height, {
+        weapon: 'ak47',
+        team: 'cyan',
+        reloadFrac: 0,
+        reloading: false,
+        timeSec,
+      });
+      ctx.restore();
     }
 
     if (this.damageFlash > 0.01) {
@@ -313,12 +332,10 @@ export class ARRenderer {
     const drift = (timeSec * 14) % step;
     ctx.beginPath();
     for (let x = -step + drift; x < this.width + step; x += step) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, this.height);
+      ctx.moveTo(x, 0); ctx.lineTo(x, this.height);
     }
     for (let y = -step + drift; y < this.height + step; y += step) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(this.width, y);
+      ctx.moveTo(0, y); ctx.lineTo(this.width, y);
     }
     ctx.stroke();
   }
@@ -326,7 +343,6 @@ export class ARRenderer {
   drawTargetBox(ctx, t, { isLocked, lockedZone, vitals, team, timeSec }) {
     const downed = vitals && vitals.downUntil && vitals.downUntil > Date.now();
     const flashed = this.flashTargets.has(t.id);
-
     const enemyColor = team === 'cyan' ? '#ff2bd6' : '#00f0ff';
     const baseColor = downed
       ? 'rgba(140, 160, 190, 0.45)'
@@ -340,7 +356,6 @@ export class ARRenderer {
               ? '#00f0ff'
               : 'rgba(255, 92, 224, 0.78)';
 
-    // Draw sleek wireframe humanoid silhouette for optional indoor Holo-Drones
     if (t.kind === 'holo' && !downed) {
       const cx = t.x + t.w * 0.5;
       const headR = t.w * 0.24;
@@ -354,7 +369,6 @@ export class ARRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Torso diamond armor
       ctx.beginPath();
       ctx.moveTo(cx, headY + headR + 6);
       ctx.lineTo(t.x + t.w * 0.88, t.y + t.h * 0.46);
@@ -364,7 +378,6 @@ export class ARRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Glowing core
       const p = 0.5 + 0.5 * Math.sin(timeSec * 6);
       ctx.fillStyle = `rgba(255, 43, 214, ${(0.55 + p * 0.35).toFixed(2)})`;
       ctx.beginPath();
@@ -373,28 +386,21 @@ export class ARRenderer {
       ctx.restore();
     }
 
-    // Subtle interior fill tint on hit or lock
     if (flashed || (isLocked && !downed)) {
       ctx.fillStyle = flashed ? 'rgba(255,255,255,0.16)' : 'rgba(255, 43, 214, 0.08)';
       ctx.fillRect(t.x, t.y, t.w, t.h);
     }
 
-    // Corner lock-on brackets
     const cLen = clamp(Math.min(t.w, t.h) * 0.22, 12, 34);
     ctx.strokeStyle = baseColor;
     ctx.lineWidth = isLocked ? 3.2 : 2;
     ctx.beginPath();
-    // TL
     ctx.moveTo(t.x, t.y + cLen); ctx.lineTo(t.x, t.y); ctx.lineTo(t.x + cLen, t.y);
-    // TR
     ctx.moveTo(t.x + t.w - cLen, t.y); ctx.lineTo(t.x + t.w, t.y); ctx.lineTo(t.x + t.w, t.y + cLen);
-    // BL
     ctx.moveTo(t.x, t.y + t.h - cLen); ctx.lineTo(t.x, t.y + t.h); ctx.lineTo(t.x + cLen, t.y + t.h);
-    // BR
     ctx.moveTo(t.x + t.w - cLen, t.y + t.h); ctx.lineTo(t.x + t.w, t.y + t.h); ctx.lineTo(t.x + t.w, t.y + t.h - cLen);
     ctx.stroke();
 
-    // Dashed HEADSHOT zone line
     if (!downed && t.h > 80) {
       ctx.save();
       ctx.strokeStyle = isLocked && lockedZone === 'head' ? '#ffcb3b' : 'rgba(255, 203, 59, 0.45)';
@@ -407,7 +413,6 @@ export class ARRenderer {
       ctx.restore();
     }
 
-    // Tag + distance + HP/Shield bar above box
     const labelY = Math.max(24, t.y - 10);
     ctx.font = '800 11px ui-monospace, Menlo, monospace';
     ctx.textAlign = 'center';
@@ -467,7 +472,6 @@ export class ARRenderer {
     ctx.save();
     ctx.translate(x, y);
 
-    // Rotating lock-on ring when reticle hovers a detected person
     if (lockedTarget) {
       ctx.save();
       ctx.rotate(timeSec * 3.2);
@@ -480,7 +484,6 @@ export class ARRenderer {
       ctx.restore();
     }
 
-    // Crisp tactical crosshair
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
@@ -495,16 +498,14 @@ export class ARRenderer {
     ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
     ctx.fill();
 
-    // Reload progress ring
     if (reloadFrac > 0 && reloadFrac < 1) {
       ctx.strokeStyle = '#ffcb3b';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.arc(0, 0, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * reloadFrac);
       ctx.stroke();
     }
 
-    // Hitmarker X
     if (this.hitMarkerTimer > 0) {
       const hmColor = this.hitMarkerMode === 'kill'
         ? '#ff4d6d'
@@ -538,16 +539,14 @@ export class ARRenderer {
       ctx.globalAlpha = r * 0.65;
       ctx.lineWidth = b.width * 3.1 * r + 2;
       ctx.beginPath();
-      ctx.moveTo(b.x1, b.y1);
-      ctx.lineTo(b.x2, b.y2);
+      ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2);
       ctx.stroke();
 
       ctx.strokeStyle = b.color;
       ctx.globalAlpha = r;
       ctx.lineWidth = b.width * r + 1;
       ctx.beginPath();
-      ctx.moveTo(b.x1, b.y1);
-      ctx.lineTo(b.x2, b.y2);
+      ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2);
       ctx.stroke();
     }
     ctx.restore();

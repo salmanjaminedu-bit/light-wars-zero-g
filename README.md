@@ -10,7 +10,9 @@ Real-time **AR Camera Shooter** powered by **Back Camera (`getUserMedia`)**, **M
 - **Works Offline Instantly (`Solo AR Practice`)** — Open the APK or HTTPS page and start shooting immediately even before setting up a server.
 - **Real-Time Multiplayer Rooms (`Team Cyan` vs `Team Magenta`)** — 5-char room codes, live target selector, friendly fire disabled, kill feed, scoreboard, shield boost (`SHD`), and zero-G siphon heals on elimination.
 - **Firebase Firestore Persistence** — Stores `players` (career kills, deaths, headshots, wins), `rooms`, `rooms/{code}/killFeed`, and completed `matches` for the **Global Leaderboard**. Falls back cleanly to in-memory storage if credentials aren't configured yet.
-- **4 Weapons**: Pulse Rifle (`1`), Scatter Plasma (`2`), Piercing Railgun (`3`), Rapid SMG (`4`).
+- **Visible First-Person AK-47 Viewmodel (Default Weapon #1)** — Crisp illustrated wooden AK-47 with bolt kickback, bright muzzle flash, ejecting brass shell casings, and a full animated curved-magazine reload (plus distinct viewmodels for Pulse, Scatter, Railgun, and SMG).
+- **3-Way Reload** — **Tilt up / shake your phone** (motion sensor), **tap directly on the AK-47 gun/magazine** or the **top reload banner**, or tap **`RLD`** (plus auto-reload at 0 ammo).
+- **5 Weapons**: AK-47 (`1`, default, 30 rounds), Pulse Rifle (`2`), Scatter Plasma (`3`), Piercing Railgun (`4`), Rapid SMG (`5`).
 - **Synthesized Web Audio SFX & Haptics** — Zero external audio files.
 - **Automated Android APK Build** — Every push to `main` builds `LightWars-ZeroG-AR.apk` via GitHub Actions and publishes it under **Releases → Latest**.
 
@@ -30,7 +32,10 @@ Once GitHub Actions completes:
 3. Go to **Project Settings → Service accounts → Generate new private key** → download the JSON file.
 4. **Never commit that JSON file to GitHub!**
 
-### Step 2: Deploy Server to Render (Free HTTPS + WebSockets)
+### Step 2: Deploy Server to Render (One-Click Free HTTPS + WebSockets)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/salmanjaminedu-bit/light-wars-zero-g)
+
+Or manually:
 1. Go to [Render](https://render.com) → **New + → Blueprint** (or **Web Service**), connect this GitHub repo (`salmanjaminedu-bit/light-wars-zero-g`).
 2. Render reads [render.yaml](render.yaml) automatically.
 3. Add Environment Variable in Render:

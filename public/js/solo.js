@@ -1,6 +1,4 @@
-// Offline Solo AR Practice engine.
-// Lets players immediately open the camera, detect real people with MediaPipe,
-// shoot all 4 weapons, land headshots, and track combos without needing a server URL yet.
+// Offline Solo AR Practice engine with AK-47 default weapon.
 
 import { COMBAT, WEAPONS, WEAPON_ORDER } from './config.js';
 
@@ -10,7 +8,7 @@ export class SoloEngine {
   }
 
   reset() {
-    this.weapon = 'pulse';
+    this.weapon = 'ak47';
     this.hp = COMBAT.maxHp;
     this.shield = COMBAT.spawnShield;
     this.kills = 0;
@@ -26,7 +24,7 @@ export class SoloEngine {
         nextFireAt: 0,
       };
     }
-    this.targetVitals = new Map(); // trackId -> { hp, shield, downUntil }
+    this.targetVitals = new Map();
     this.killFeed = [];
   }
 

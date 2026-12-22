@@ -10,6 +10,7 @@ import {
   saveServerUrl,
 } from './config.js';
 import { PersonDetector } from './detector.js';
+import { MotionReloadController } from './motion.js';
 import { NetworkClient } from './network.js';
 import { ARRenderer } from './renderer.js';
 import { SoloEngine } from './solo.js';
@@ -34,7 +35,15 @@ let lockedZone = null;
 let firing = false;
 let shotInFlight = false;
 let lastShotAt = 0;
-let activeWeapon = 'pulse';
+let activeWeapon = 'ak47';
+
+const motionReload = new MotionReloadController({
+  onReloadGesture: () => {
+    if (mode !== 'lobby') {
+      triggerReload({ fromMotion: true });
+    }
+  },
+});
 
 const detector = new PersonDetector({
   onStatus: (text) => ui.setAiStatus(text),
@@ -87,6 +96,7 @@ const ui = new UIController({
     selectedEnemyId = null;
     detector.setHoloEnabled(false);
     ui.setHoloActive(false);
+    motionReload.disable();
     camera.stop();
     ui.leaveToLobby();
   },
@@ -153,12 +163,7 @@ const ui = new UIController({
     if (mode === 'solo') solo.switchWeapon(wid);
     else if (mode === 'mp') network.switchWeapon(wid);
   },
-  onReload: () => {
-    audio.unlock();
-    audio.playReload();
-    if (mode === 'solo') solo.startReload(Date.now());
-    else if (mode === 'mp') network.reload();
-  },
+  onReload: () => triggerReload({ fromMotion: false }),
   onShieldBoost: async () => {
     audio.unlock();
     if (mode === 'solo') {
@@ -266,7 +271,7 @@ async function enterMultiplayerRoom(res) {
   myId = res.playerId;
   myTeam = res.team;
   latestMpState = res.state;
-  activeWeapon = 'pulse';
+  activeWeapon = 'ak47';
   ui.setDbStatus(res.firestore);
   ui.enterMultiplayer({
     code: res.code,
@@ -278,6 +283,7 @@ async function enterMultiplayerRoom(res) {
 }
 
 async function startARVision() {
+  motionReload.enable();
   const camRes = await camera.start('environment');
   if (camRes.ok) {
     ui.hideCameraError();
@@ -285,6 +291,30 @@ async function startARVision() {
     ui.showCameraError(camRes.error);
   }
   detector.load();
+}
+
+function triggerReload({ fromMotion = false } = {}) {
+  if (mode === 'lobby') return;
+  audio.unlock();
+  const spec = WEAPONS[activeWeapon];
+  if (!spec) return;
+
+  if (mode === 'solo') {
+    const started = solo.startReload(Date.now());
+    if (started) {
+      audio.playReload(activeWeapon);
+      vibrate([20, 30, 20]);
+      if (fromMotion) ui.toast(`Reloading ${spec.shortName}!`);
+    }
+  } else if (mode === 'mp' && latestMpState) {
+    const me = latestMpState.players?.find((p) => p.id === myId);
+    if (!me || !me.alive || me.reloadLeftMs > 0) return;
+    if ((me.ammo?.[activeWeapon] ?? spec.magSize) >= spec.magSize) return;
+    network.reload();
+    audio.playReload(activeWeapon);
+    vibrate([20, 30, 20]);
+    if (fromMotion) ui.toast(`Reloading ${spec.shortName}!`);
+  }
 }
 
 // Compute which detected person(s) sit under the AR crosshair reticle
@@ -428,7 +458,8 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'Digit2') ui.cb.onSelectWeapon(WEAPON_ORDER[1]);
   else if (e.code === 'Digit3') ui.cb.onSelectWeapon(WEAPON_ORDER[2]);
   else if (e.code === 'Digit4') ui.cb.onSelectWeapon(WEAPON_ORDER[3]);
-  else if (e.code === 'KeyR') ui.cb.onReload();
+  else if (e.code === 'Digit5') ui.cb.onSelectWeapon(WEAPON_ORDER[4]);
+  else if (e.code === 'KeyR') triggerReload();
   else if (e.code === 'Space') {
     e.preventDefault();
     firing = true;
@@ -440,10 +471,14 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'Space') firing = false;
 });
 
-// Tapping directly on the AR canvas also fires a shot (super intuitive!)
-canvasEl.addEventListener('pointerdown', () => {
+// Tapping directly on the AK-47 gun/magazine reloads it; tapping the upper camera shoots!
+canvasEl.addEventListener('pointerdown', (e) => {
   if (mode === 'lobby') return;
   audio.unlock();
+  if (renderer.isPointOnWeapon(e.clientX, e.clientY)) {
+    triggerReload();
+    return;
+  }
   firing = true;
   tryFire();
 });
@@ -495,16 +530,19 @@ function loop(nowMs) {
     }
 
     let reloadFrac = 0;
+    let isReloading = false;
     if (mode === 'solo') {
       const snap = solo.getHudSnapshot(Date.now());
       solo.tick(Date.now());
       ui.updateSoloHUD(snap);
       if (snap.reloadLeftMs > 0) {
+        isReloading = true;
         reloadFrac = 1 - snap.reloadLeftMs / WEAPONS[activeWeapon].reloadMs;
       }
     } else if (latestMpState) {
       const me = latestMpState.players?.find((p) => p.id === myId);
       if (me && me.reloadLeftMs > 0) {
+        isReloading = true;
         reloadFrac = 1 - me.reloadLeftMs / WEAPONS[activeWeapon].reloadMs;
       }
     }
@@ -514,8 +552,10 @@ function loop(nowMs) {
       lockedTarget,
       lockedZone,
       vitalsMap: mode === 'solo' ? solo.targetVitals : null,
+      weapon: activeWeapon,
       team: myTeam,
       reloadFrac,
+      reloading: isReloading,
       isPlaying: true,
       cameraActive: camera.active,
       timeSec,

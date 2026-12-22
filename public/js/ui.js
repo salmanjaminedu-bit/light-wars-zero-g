@@ -5,6 +5,7 @@
 import { NICK_KEY, WEAPON_ORDER, WEAPONS } from './config.js';
 
 const WEAPON_LABELS = {
+  ak47: 'AK-47',
   pulse: 'PULSE',
   scatter: 'SCAT',
   railgun: 'RAIL',
@@ -70,6 +71,9 @@ export class UIController {
     this.enableHoloFallbackBtn = document.getElementById('enableHoloFallbackBtn');
 
     this.killFeed = document.getElementById('killFeed');
+    this.topReloadPill = document.getElementById('topReloadPill');
+    this.topReloadText = document.getElementById('topReloadText');
+    this.topReloadFill = document.getElementById('topReloadFill');
     this.targetStrip = document.getElementById('targetStrip');
     this.respawnBanner = document.getElementById('respawnBanner');
     this.respawnSeconds = document.getElementById('respawnSeconds');
@@ -260,6 +264,7 @@ export class UIController {
     });
 
     this.reloadBtn.addEventListener('click', () => this.cb.onReload?.());
+    this.topReloadPill?.addEventListener('click', () => this.cb.onReload?.());
     this.shieldBtn.addEventListener('click', () => this.cb.onShieldBoost?.());
 
     this.targetStrip.addEventListener('click', (e) => {
@@ -509,6 +514,33 @@ export class UIController {
         }
       }
     });
+
+    // Update top TAP / TILT UP TO RELOAD pill
+    if (this.topReloadPill && snap.weapon && WEAPONS[snap.weapon]) {
+      const spec = WEAPONS[snap.weapon];
+      const curAmmo = snap.ammo ? (snap.ammo[snap.weapon] ?? spec.magSize) : spec.magSize;
+      const reloading = (snap.reloadLeftMs || 0) > 0;
+      const lowAmmo = curAmmo <= Math.max(1, Math.floor(spec.magSize * 0.25));
+      if (reloading) {
+        const pct = Math.min(100, (1 - snap.reloadLeftMs / spec.reloadMs) * 100);
+        this.topReloadPill.classList.remove('hidden', 'empty');
+        this.topReloadPill.classList.add('reloading');
+        this.topReloadText.textContent = `RELOADING ${spec.shortName}...`;
+        this.topReloadFill.style.width = `${pct}%`;
+      } else if (curAmmo === 0) {
+        this.topReloadPill.classList.remove('hidden', 'reloading');
+        this.topReloadPill.classList.add('empty');
+        this.topReloadText.textContent = 'EMPTY! TAP / TILT UP TO RELOAD';
+        this.topReloadFill.style.width = '0%';
+      } else if (lowAmmo) {
+        this.topReloadPill.classList.remove('hidden', 'reloading', 'empty');
+        this.topReloadText.textContent = `LOW AMMO (${curAmmo}) · TAP / TILT UP TO RELOAD`;
+        this.topReloadFill.style.width = '0%';
+      } else {
+        this.topReloadPill.classList.add('hidden');
+        this.topReloadFill.style.width = '0%';
+      }
+    }
   }
 
   renderTargetStrip(enemies) {

@@ -39,12 +39,30 @@ export const COMBAT = {
   swapCooldownMs: 120,
 };
 
-export const WEAPON_ORDER = ['pulse', 'scatter', 'railgun', 'smg'];
+export const WEAPON_ORDER = ['ak47', 'pulse', 'scatter', 'railgun', 'smg'];
 
 export const WEAPONS = {
+  ak47: {
+    id: 'ak47',
+    key: '1',
+    name: 'AK-47',
+    shortName: 'AK-47',
+    damage: 28,
+    fireRateMs: 112,
+    reloadMs: 1650,
+    magSize: 30,
+    pellets: 1,
+    spreadPx: 14,
+    color: '#ffae3d',
+    beamWidth: 4.5,
+    pierce: false,
+    auto: true,
+    shake: 5.2,
+    description: 'Classic wooden assault rifle (30-round mag)',
+  },
   pulse: {
     id: 'pulse',
-    key: '1',
+    key: '2',
     name: 'Pulse Rifle',
     shortName: 'PULSE',
     damage: 22,
@@ -62,7 +80,7 @@ export const WEAPONS = {
   },
   scatter: {
     id: 'scatter',
-    key: '2',
+    key: '3',
     name: 'Scatter Plasma',
     shortName: 'SCATTER',
     damage: 18,
@@ -80,7 +98,7 @@ export const WEAPONS = {
   },
   railgun: {
     id: 'railgun',
-    key: '3',
+    key: '4',
     name: 'Railgun',
     shortName: 'RAIL',
     damage: 95,
@@ -98,7 +116,7 @@ export const WEAPONS = {
   },
   smg: {
     id: 'smg',
-    key: '4',
+    key: '5',
     name: 'Rapid SMG',
     shortName: 'SMG',
     damage: 11,

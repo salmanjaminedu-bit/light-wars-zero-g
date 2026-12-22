@@ -94,7 +94,7 @@ export class GameRoom {
       respawnAt: 0,
       invulnUntil: now + COMBAT.spawnInvulnMs,
       shieldBoostReadyAt: 0,
-      weapon: 'pulse',
+      weapon: 'ak47',
       swapReadyAt: 0,
       weaponState: createWeaponState(),
       kills: 0,

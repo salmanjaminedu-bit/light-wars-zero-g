@@ -148,6 +148,12 @@
       </div>
     </div>
 
+    <!-- Top Reload Tap Pill (tap or tilt/shake phone up to reload!) -->
+    <button id="topReloadPill" type="button" class="top-reload-pill glass-chip hidden">
+      <span id="topReloadText">TAP / TILT UP TO RELOAD</span>
+      <span id="topReloadFill" class="top-reload-fill"></span>
+    </button>
+
     <!-- Kill Feed -->
     <div id="killFeed" class="kill-feed" aria-live="polite"></div>
 
@@ -179,26 +185,32 @@
       <!-- Actions Row: Weapon Bar + Ergonomic Fire / Reload / Shield -->
       <div class="controls-row">
         <div id="weaponBar" class="weapon-bar">
-          <button type="button" class="weapon-slot active" data-weapon="pulse">
+          <button type="button" class="weapon-slot weapon-ak active" data-weapon="ak47">
             <span class="slot-key">1</span>
+            <span class="slot-name">AK-47</span>
+            <span class="slot-ammo" data-ammo="ak47">30</span>
+            <span class="slot-reload"></span>
+          </button>
+          <button type="button" class="weapon-slot" data-weapon="pulse">
+            <span class="slot-key">2</span>
             <span class="slot-name">PULSE</span>
             <span class="slot-ammo" data-ammo="pulse">24</span>
             <span class="slot-reload"></span>
           </button>
           <button type="button" class="weapon-slot" data-weapon="scatter">
-            <span class="slot-key">2</span>
+            <span class="slot-key">3</span>
             <span class="slot-name">SCAT</span>
             <span class="slot-ammo" data-ammo="scatter">6</span>
             <span class="slot-reload"></span>
           </button>
           <button type="button" class="weapon-slot" data-weapon="railgun">
-            <span class="slot-key">3</span>
+            <span class="slot-key">4</span>
             <span class="slot-name">RAIL</span>
             <span class="slot-ammo" data-ammo="railgun">1</span>
             <span class="slot-reload"></span>
           </button>
           <button type="button" class="weapon-slot" data-weapon="smg">
-            <span class="slot-key">4</span>
+            <span class="slot-key">5</span>
             <span class="slot-name">SMG</span>
             <span class="slot-ammo" data-ammo="smg">36</span>
             <span class="slot-reload"></span>
