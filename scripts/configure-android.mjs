@@ -1,5 +1,5 @@
-// Patches the generated Capacitor Android project with camera, internet, and vibration permissions
-// so MediaPipe person detection & getUserMedia() work cleanly inside the Android WebView.
+// Patches the generated Capacitor Android project for Android 7.0+ (API 24),
+// hardware-accelerated WebView, CAMERA/VIBRATE/INTERNET permissions, and screen-on gameplay.
 
 import fs from 'fs';
 import path from 'path';
@@ -24,6 +24,8 @@ const requiredPermissions = [
 const requiredFeatures = [
   '<uses-feature android:name="android.hardware.camera" android:required="false" />',
   '<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />',
+  '<uses-feature android:name="android.hardware.sensor.gyroscope" android:required="false" />',
+  '<uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />',
 ];
 
 const toInsert = [];
@@ -38,18 +40,31 @@ if (toInsert.length > 0) {
   manifest = manifest.replace('</manifest>', `\n${toInsert.join('\n')}\n</manifest>`);
 }
 
-// Allow cleartext HTTP only if user connects to a local Wi-Fi server during testing.
-if (!manifest.includes('android:usesCleartextTraffic')) {
-  manifest = manifest.replace(
-    '<application',
-    '<application\n        android:usesCleartextTraffic="true"'
-  );
+// Enable hardware acceleration, large heap, and cleartext fallback for local Wi-Fi testing.
+const appAttrs = [
+  ['android:usesCleartextTraffic', 'android:usesCleartextTraffic="true"'],
+  ['android:hardwareAccelerated', 'android:hardwareAccelerated="true"'],
+  ['android:largeHeap', 'android:largeHeap="true"'],
+];
+for (const [key, pair] of appAttrs) {
+  if (!manifest.includes(key)) {
+    manifest = manifest.replace('<application', `<application\n        ${pair}`);
+  }
 }
 
 fs.writeFileSync(manifestPath, manifest, 'utf8');
-console.log('Patched AndroidManifest.xml with CAMERA, VIBRATE, and network permissions.');
+console.log('Patched AndroidManifest.xml with CAMERA, sensors, hardwareAccelerated, and largeHeap.');
 
-// Ensure app stays awake while playing AR shooter.
+// Ensure minSdkVersion supports Android 7.0 (API 24) cleanly.
+const varsPath = path.join(process.cwd(), 'android', 'variables.gradle');
+if (fs.existsSync(varsPath)) {
+  let vars = fs.readFileSync(varsPath, 'utf8');
+  vars = vars.replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 24');
+  fs.writeFileSync(varsPath, vars, 'utf8');
+  console.log('Verified minSdkVersion = 24 (Android 7.0+) in variables.gradle.');
+}
+
+// Update display app name
 const stringsPath = path.join(process.cwd(), 'android', 'app', 'src', 'main', 'res', 'values', 'strings.xml');
 if (fs.existsSync(stringsPath)) {
   let strings = fs.readFileSync(stringsPath, 'utf8');
@@ -62,7 +77,7 @@ if (fs.existsSync(stringsPath)) {
   }
 }
 
-// Add FLAG_KEEP_SCREEN_ON inside MainActivity.java so screen never dims mid-match.
+// Patch MainActivity.java: keep screen on + optimize WebView media & cache performance.
 const javaRoot = path.join(process.cwd(), 'android', 'app', 'src', 'main', 'java');
 function findMainActivity(dir) {
   if (!fs.existsSync(dir)) return null;
@@ -81,13 +96,15 @@ function findMainActivity(dir) {
 const mainActivityPath = findMainActivity(javaRoot);
 if (mainActivityPath) {
   const src = fs.readFileSync(mainActivityPath, 'utf8');
-  if (!src.includes('FLAG_KEEP_SCREEN_ON')) {
-    const pkgMatch = src.match(/package\s+([^;]+);/);
-    const pkg = pkgMatch ? pkgMatch[1] : 'com.lightwars.zerog';
-    const patched = `package ${pkg};
+  const pkgMatch = src.match(/package\s+([^;]+);/);
+  const pkg = pkgMatch ? pkgMatch[1] : 'com.lightwars.zerog';
+  const patched = `package ${pkg};
 
 import android.os.Bundle;
+import android.view.View;
 import android.view.WindowManager;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -95,10 +112,17 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            WebView wv = this.bridge.getWebView();
+            wv.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            WebSettings settings = wv.getSettings();
+            settings.setMediaPlaybackRequiresUserGesture(false);
+            settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+            settings.setDomStorageEnabled(true);
+        }
     }
 }
 `;
-    fs.writeFileSync(mainActivityPath, patched, 'utf8');
-    console.log('Patched MainActivity.java with FLAG_KEEP_SCREEN_ON.');
-  }
+  fs.writeFileSync(mainActivityPath, patched, 'utf8');
+  console.log('Patched MainActivity.java with FLAG_KEEP_SCREEN_ON and WebView hardware acceleration.');
 }

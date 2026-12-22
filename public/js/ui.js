@@ -1,8 +1,8 @@
-// Manages Lobby, AR HUD, Kill Feed, Target Selector Strip, Scoreboard,
-// Firestore Leaderboard, Server URL Settings, Match Over, and Toasts.
-// Always uses safe textContent rendering (zero innerHTML with user data).
+// Zero-thrash dirty-checked UI controller for Free Fire–style HUD,
+// Settings (Quality / Android 7, Gun 3D/2D, AI Toggle, Gyro Sensitivity, Reload Sens, Server URL),
+// Custom HUD editing entry, Scoreboard, Leaderboard, and Toasts.
 
-import { NICK_KEY, WEAPON_ORDER, WEAPONS } from './config.js';
+import { NICK_KEY, WEAPONS } from './config.js';
 
 const WEAPON_LABELS = {
   ak47: 'AK-47',
@@ -18,128 +18,156 @@ export class UIController {
     this.selectedTeam = 'auto';
     this.selectedScoreLimit = 20;
     this.selectedEnemyId = null;
-    this.mode = 'lobby'; // 'lobby' | 'solo' | 'mp'
+    this.mode = 'lobby';
     this.myId = null;
     this.hostId = null;
     this.roomCode = '';
     this.scoreLimit = 20;
     this.feedIds = new Set();
+
+    // Dirty-check cache eliminates 60 Hz DOM layout thrashing on Android 7!
+    this.lastHudKey = '';
+    this.lastEnemiesKey = '';
+
     this.cacheDOM();
     this.restorePrefs();
     this.bindEvents();
   }
 
   cacheDOM() {
-    this.lobbyOverlay = document.getElementById('lobbyOverlay');
-    this.hud = document.getElementById('hud');
-    this.nicknameInput = document.getElementById('nicknameInput');
-    this.teamPicker = document.getElementById('teamPicker');
-    this.scorePicker = document.getElementById('scorePicker');
-    this.soloArBtn = document.getElementById('soloArBtn');
-    this.createRoomBtn = document.getElementById('createRoomBtn');
-    this.joinForm = document.getElementById('joinForm');
-    this.roomCodeInput = document.getElementById('roomCodeInput');
-    this.joinRoomBtn = document.getElementById('joinRoomBtn');
-    this.lobbyError = document.getElementById('lobbyError');
-    this.openLeaderboardBtn = document.getElementById('openLeaderboardBtn');
-    this.openSettingsBtn = document.getElementById('openSettingsBtn');
-    this.lobbyMuteBtn = document.getElementById('lobbyMuteBtn');
-    this.connStatus = document.getElementById('connStatus');
-    this.dbStatus = document.getElementById('dbStatus');
+    const $ = (id) => document.getElementById(id);
+    this.lobbyOverlay = $('lobbyOverlay');
+    this.hud = $('hud');
+    this.nicknameInput = $('nicknameInput');
+    this.teamPicker = $('teamPicker');
+    this.scorePicker = $('scorePicker');
+    this.soloArBtn = $('soloArBtn');
+    this.createRoomBtn = $('createRoomBtn');
+    this.joinForm = $('joinForm');
+    this.roomCodeInput = $('roomCodeInput');
+    this.joinRoomBtn = $('joinRoomBtn');
+    this.lobbyError = $('lobbyError');
+    this.openLeaderboardBtn = $('openLeaderboardBtn');
+    this.openSettingsBtn = $('openSettingsBtn');
+    this.lobbyMuteBtn = $('lobbyMuteBtn');
+    this.connStatus = $('connStatus');
+    this.dbStatus = $('dbStatus');
 
-    this.roomBadge = document.getElementById('roomBadge');
-    this.hudModeLabel = document.getElementById('hudModeLabel');
-    this.hudRoomCode = document.getElementById('hudRoomCode');
-    this.aiStatusChip = document.getElementById('aiStatusChip');
-    this.pingBadge = document.getElementById('pingBadge');
-    this.scoreCyan = document.getElementById('scoreCyan');
-    this.scoreMagenta = document.getElementById('scoreMagenta');
-    this.scoreLimitLabel = document.getElementById('scoreLimitLabel');
-    this.scoreBars = document.getElementById('scoreBars');
-    this.barCyan = document.getElementById('barCyan');
-    this.barMagenta = document.getElementById('barMagenta');
+    this.roomBadge = $('roomBadge');
+    this.hudModeLabel = $('hudModeLabel');
+    this.hudRoomCode = $('hudRoomCode');
+    this.aiStatusChip = $('aiStatusChip');
+    this.pingBadge = $('pingBadge');
+    this.scoreCyan = $('scoreCyan');
+    this.scoreMagenta = $('scoreMagenta');
+    this.hudSettingsBtn = $('hudSettingsBtn');
+    this.flipCamBtn = $('flipCamBtn');
+    this.holoBtn = $('holoBtn');
+    this.menuBtn = $('menuBtn');
 
-    this.flipCamBtn = document.getElementById('flipCamBtn');
-    this.holoBtn = document.getElementById('holoBtn');
-    this.muteBtn = document.getElementById('muteBtn');
-    this.muteLabel = document.getElementById('muteLabel');
-    this.menuBtn = document.getElementById('menuBtn');
+    this.topReloadPill = $('topReloadPill');
+    this.topReloadText = $('topReloadText');
+    this.topReloadFill = $('topReloadFill');
+    this.killFeed = $('killFeed');
+    this.targetStrip = $('targetStrip');
+    this.cameraErrorBanner = $('cameraErrorBanner');
+    this.cameraErrorText = $('cameraErrorText');
+    this.retryCamBtn = $('retryCamBtn');
+    this.enableHoloFallbackBtn = $('enableHoloFallbackBtn');
+    this.respawnBanner = $('respawnBanner');
+    this.respawnSeconds = $('respawnSeconds');
 
-    this.cameraErrorBanner = document.getElementById('cameraErrorBanner');
-    this.cameraErrorText = document.getElementById('cameraErrorText');
-    this.retryCamBtn = document.getElementById('retryCamBtn');
-    this.enableHoloFallbackBtn = document.getElementById('enableHoloFallbackBtn');
+    this.scopeBtn = $('scopeBtn');
+    this.reloadBtn = $('reloadBtn');
+    this.shieldBtn = $('shieldBtn');
+    this.fireBtn = $('fireBtn');
+    this.weaponBar = $('weaponBar');
+    this.hpBar = $('hpBar');
+    this.shieldBar = $('shieldBar');
+    this.hpText = $('hpText');
+    this.shieldText = $('shieldText');
 
-    this.killFeed = document.getElementById('killFeed');
-    this.topReloadPill = document.getElementById('topReloadPill');
-    this.topReloadText = document.getElementById('topReloadText');
-    this.topReloadFill = document.getElementById('topReloadFill');
-    this.targetStrip = document.getElementById('targetStrip');
-    this.respawnBanner = document.getElementById('respawnBanner');
-    this.respawnSeconds = document.getElementById('respawnSeconds');
+    this.scoreboardModal = $('scoreboardModal');
+    this.sbRoomCode = $('sbRoomCode');
+    this.sbTitle = $('sbTitle');
+    this.sbTeams = $('sbTeams');
+    this.sbScoreCyan = $('sbScoreCyan');
+    this.sbScoreMagenta = $('sbScoreMagenta');
+    this.sbListCyan = $('sbListCyan');
+    this.sbListMagenta = $('sbListMagenta');
+    this.sbSoloSummary = $('sbSoloSummary');
+    this.soloKillsVal = $('soloKillsVal');
+    this.soloHeadshotsVal = $('soloHeadshotsVal');
+    this.soloStreakVal = $('soloStreakVal');
+    this.closeScoreboardBtn = $('closeScoreboardBtn');
+    this.customizeHudBtn = $('customizeHudBtn');
+    this.menuSettingsBtn = $('menuSettingsBtn');
+    this.copyInviteBtn = $('copyInviteBtn');
+    this.switchTeamBtn = $('switchTeamBtn');
+    this.addBotBtn = $('addBotBtn');
+    this.clearBotsBtn = $('clearBotsBtn');
+    this.resetSoloBtn = $('resetSoloBtn');
+    this.leaveBtn = $('leaveBtn');
 
-    this.shieldText = document.getElementById('shieldText');
-    this.shieldBar = document.getElementById('shieldBar');
-    this.hpText = document.getElementById('hpText');
-    this.hpBar = document.getElementById('hpBar');
-    this.weaponBar = document.getElementById('weaponBar');
-    this.shieldBtn = document.getElementById('shieldBtn');
-    this.reloadBtn = document.getElementById('reloadBtn');
-    this.fireBtn = document.getElementById('fireBtn');
+    this.settingsModal = $('settingsModal');
+    this.closeSettingsBtn = $('closeSettingsBtn');
+    this.qualityPicker = $('qualityPicker');
+    this.gunModePicker = $('gunModePicker');
+    this.aiTogglePicker = $('aiTogglePicker');
+    this.gyroSensSlider = $('gyroSensSlider');
+    this.gyroSensVal = $('gyroSensVal');
+    this.scopeSensSlider = $('scopeSensSlider');
+    this.scopeSensVal = $('scopeSensVal');
+    this.reloadSensPicker = $('reloadSensPicker');
+    this.serverUrlInput = $('serverUrlInput');
+    this.openHudEditFromSettingsBtn = $('openHudEditFromSettingsBtn');
+    this.muteToggleSettingsBtn = $('muteToggleSettingsBtn');
+    this.saveSettingsBtn = $('saveSettingsBtn');
 
-    this.scoreboardModal = document.getElementById('scoreboardModal');
-    this.sbRoomCode = document.getElementById('sbRoomCode');
-    this.sbTitle = document.getElementById('sbTitle');
-    this.sbTeams = document.getElementById('sbTeams');
-    this.sbScoreCyan = document.getElementById('sbScoreCyan');
-    this.sbScoreMagenta = document.getElementById('sbScoreMagenta');
-    this.sbListCyan = document.getElementById('sbListCyan');
-    this.sbListMagenta = document.getElementById('sbListMagenta');
-    this.sbSoloSummary = document.getElementById('sbSoloSummary');
-    this.soloKillsVal = document.getElementById('soloKillsVal');
-    this.soloHeadshotsVal = document.getElementById('soloHeadshotsVal');
-    this.soloStreakVal = document.getElementById('soloStreakVal');
-    this.closeScoreboardBtn = document.getElementById('closeScoreboardBtn');
-    this.copyInviteBtn = document.getElementById('copyInviteBtn');
-    this.switchTeamBtn = document.getElementById('switchTeamBtn');
-    this.addBotBtn = document.getElementById('addBotBtn');
-    this.clearBotsBtn = document.getElementById('clearBotsBtn');
-    this.resetSoloBtn = document.getElementById('resetSoloBtn');
-    this.leaveBtn = document.getElementById('leaveBtn');
+    this.leaderboardModal = $('leaderboardModal');
+    this.lbSourceTag = $('lbSourceTag');
+    this.lbList = $('lbList');
+    this.closeLeaderboardBtn = $('closeLeaderboardBtn');
+    this.refreshLbBtn = $('refreshLbBtn');
 
-    this.leaderboardModal = document.getElementById('leaderboardModal');
-    this.lbSourceTag = document.getElementById('lbSourceTag');
-    this.lbList = document.getElementById('lbList');
-    this.closeLeaderboardBtn = document.getElementById('closeLeaderboardBtn');
-    this.refreshLbBtn = document.getElementById('refreshLbBtn');
+    this.matchEndOverlay = $('matchEndOverlay');
+    this.matchEndTitle = $('matchEndTitle');
+    this.meScoreCyan = $('meScoreCyan');
+    this.meScoreMagenta = $('meScoreMagenta');
+    this.meMvp = $('meMvp');
+    this.rematchBtn = $('rematchBtn');
+    this.rematchCountdown = $('rematchCountdown');
+    this.meLeaveBtn = $('meLeaveBtn');
+    this.toastStack = $('toastStack');
 
-    this.settingsModal = document.getElementById('settingsModal');
-    this.serverUrlInput = document.getElementById('serverUrlInput');
-    this.closeSettingsBtn = document.getElementById('closeSettingsBtn');
-    this.clearServerUrlBtn = document.getElementById('clearServerUrlBtn');
-    this.saveServerUrlBtn = document.getElementById('saveServerUrlBtn');
-
-    this.matchEndOverlay = document.getElementById('matchEndOverlay');
-    this.matchEndTitle = document.getElementById('matchEndTitle');
-    this.meScoreCyan = document.getElementById('meScoreCyan');
-    this.meScoreMagenta = document.getElementById('meScoreMagenta');
-    this.meMvp = document.getElementById('meMvp');
-    this.rematchBtn = document.getElementById('rematchBtn');
-    this.rematchCountdown = document.getElementById('rematchCountdown');
-    this.meLeaveBtn = document.getElementById('meLeaveBtn');
-
-    this.toastStack = document.getElementById('toastStack');
+    this.weaponChips = Array.from(this.weaponBar.querySelectorAll('.w-chip'));
   }
 
   restorePrefs() {
     const nick = localStorage.getItem(NICK_KEY);
     if (nick) this.nicknameInput.value = nick;
+    const code = new URLSearchParams(window.location.search).get('room');
+    if (code) this.roomCodeInput.value = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  }
 
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get('room');
-    if (code) {
-      this.roomCodeInput.value = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-    }
+  syncSettingsUI(s) {
+    this.setSegActive(this.qualityPicker, 'quality', s.quality);
+    this.setSegActive(this.gunModePicker, 'gunmode', s.gunMode);
+    this.setSegActive(this.aiTogglePicker, 'ai', s.aiEnabled ? '1' : '0');
+    this.setSegActive(this.reloadSensPicker, 'rsens', s.reloadMode);
+    this.gyroSensSlider.value = String(Math.round(s.gyroSens * 10));
+    this.gyroSensVal.textContent = `${s.gyroSens.toFixed(1)}x`;
+    this.scopeSensSlider.value = String(Math.round(s.scopeGyroSens * 10));
+    this.scopeSensVal.textContent = `${s.scopeGyroSens.toFixed(1)}x`;
+    this.serverUrlInput.value = s.serverUrl || '';
+    this.openHudEditFromSettingsBtn.classList.toggle('hidden', this.mode === 'lobby');
+  }
+
+  setSegActive(container, key, val) {
+    if (!container) return;
+    container.querySelectorAll('.seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset[key] === String(val));
+    });
   }
 
   bindEvents() {
@@ -147,65 +175,91 @@ export class UIController {
       const btn = e.target.closest('button[data-team]');
       if (!btn) return;
       this.selectedTeam = btn.dataset.team;
-      this.teamPicker.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      this.setSegActive(this.teamPicker, 'team', this.selectedTeam);
     });
-
     this.scorePicker.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-score]');
       if (!btn) return;
       this.selectedScoreLimit = Number(btn.dataset.score);
-      this.scorePicker.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      this.setSegActive(this.scorePicker, 'score', this.selectedScoreLimit);
     });
-
     this.roomCodeInput.addEventListener('input', () => {
       this.roomCodeInput.value = this.roomCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
     });
 
-    this.soloArBtn.addEventListener('click', () => {
-      this.clearError();
-      this.cb.onStartSolo?.();
-    });
-
+    this.soloArBtn.addEventListener('click', () => { this.clearError(); this.cb.onStartSolo?.(); });
     this.createRoomBtn.addEventListener('click', () => {
       this.clearError();
-      this.cb.onCreateRoom?.({
-        nickname: this.getNickname(),
-        team: this.selectedTeam,
-        scoreLimit: this.selectedScoreLimit,
-      });
+      this.cb.onCreateRoom?.({ nickname: this.getNickname(), team: this.selectedTeam, scoreLimit: this.selectedScoreLimit });
     });
-
     this.joinForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const code = this.roomCodeInput.value.trim().toUpperCase();
-      if (!code) {
-        this.showError('Enter a 5-character room code.');
-        return;
-      }
+      if (!code) { this.showError('Enter 5-char room code.'); return; }
       this.clearError();
-      this.cb.onJoinRoom?.({
-        nickname: this.getNickname(),
-        code,
-        team: this.selectedTeam,
-      });
+      this.cb.onJoinRoom?.({ nickname: this.getNickname(), code, team: this.selectedTeam });
     });
 
+    const openSettings = () => {
+      this.setScoreboardOpen(false);
+      this.syncSettingsUI(this.cb.getSettings?.() || {});
+      this.settingsModal.classList.remove('hidden');
+    };
+    this.openSettingsBtn.addEventListener('click', openSettings);
+    this.hudSettingsBtn.addEventListener('click', openSettings);
+    this.menuSettingsBtn.addEventListener('click', openSettings);
+    this.closeSettingsBtn.addEventListener('click', () => this.settingsModal.classList.add('hidden'));
+
+    this.qualityPicker.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-quality]');
+      if (b) { this.setSegActive(this.qualityPicker, 'quality', b.dataset.quality); this.cb.onSettingChange?.({ quality: b.dataset.quality }); }
+    });
+    this.gunModePicker.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-gunmode]');
+      if (b) { this.setSegActive(this.gunModePicker, 'gunmode', b.dataset.gunmode); this.cb.onSettingChange?.({ gunMode: b.dataset.gunmode }); }
+    });
+    this.aiTogglePicker.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-ai]');
+      if (b) { this.setSegActive(this.aiTogglePicker, 'ai', b.dataset.ai); this.cb.onSettingChange?.({ aiEnabled: b.dataset.ai === '1' }); }
+    });
+    this.reloadSensPicker.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-rsens]');
+      if (b) { this.setSegActive(this.reloadSensPicker, 'rsens', b.dataset.rsens); this.cb.onSettingChange?.({ reloadMode: b.dataset.rsens }); }
+    });
+    this.gyroSensSlider.addEventListener('input', () => {
+      const v = Number(this.gyroSensSlider.value) / 10;
+      this.gyroSensVal.textContent = `${v.toFixed(1)}x`;
+      this.cb.onSettingChange?.({ gyroSens: v });
+    });
+    this.scopeSensSlider.addEventListener('input', () => {
+      const v = Number(this.scopeSensSlider.value) / 10;
+      this.scopeSensVal.textContent = `${v.toFixed(1)}x`;
+      this.cb.onSettingChange?.({ scopeGyroSens: v });
+    });
+    this.saveSettingsBtn.addEventListener('click', () => {
+      this.cb.onSaveServerUrl?.(this.serverUrlInput.value.trim());
+      this.settingsModal.classList.add('hidden');
+    });
+
+    this.muteToggleSettingsBtn.addEventListener('click', () => this.cb.onToggleMute?.());
     this.lobbyMuteBtn.addEventListener('click', () => this.cb.onToggleMute?.());
-    this.muteBtn.addEventListener('click', () => this.cb.onToggleMute?.());
     this.flipCamBtn.addEventListener('click', () => this.cb.onFlipCamera?.());
     this.holoBtn.addEventListener('click', () => this.cb.onToggleHolo?.());
     this.retryCamBtn.addEventListener('click', () => this.cb.onRetryCamera?.());
     this.enableHoloFallbackBtn.addEventListener('click', () => this.cb.onEnableHoloFallback?.());
 
-    this.roomBadge.addEventListener('click', () => {
-      if (this.mode === 'mp') this.copyInvite();
-    });
+    const startHudEdit = () => {
+      this.setScoreboardOpen(false);
+      this.settingsModal.classList.add('hidden');
+      this.cb.onCustomizeHud?.();
+    };
+    this.customizeHudBtn.addEventListener('click', startHudEdit);
+    this.openHudEditFromSettingsBtn.addEventListener('click', startHudEdit);
 
+    this.roomBadge.addEventListener('click', () => { if (this.mode === 'mp') this.copyInvite(); });
     this.menuBtn.addEventListener('click', () => this.setScoreboardOpen(true));
     this.closeScoreboardBtn.addEventListener('click', () => this.setScoreboardOpen(false));
-    this.scoreboardModal.addEventListener('click', (e) => {
-      if (e.target === this.scoreboardModal) this.setScoreboardOpen(false);
-    });
+    this.scoreboardModal.addEventListener('click', (e) => { if (e.target === this.scoreboardModal) this.setScoreboardOpen(false); });
 
     this.copyInviteBtn.addEventListener('click', () => this.copyInvite());
     this.switchTeamBtn.addEventListener('click', () => this.cb.onSwitchTeam?.());
@@ -223,34 +277,20 @@ export class UIController {
     this.refreshLbBtn.addEventListener('click', () => this.cb.onFetchLeaderboard?.());
     this.closeLeaderboardBtn.addEventListener('click', () => this.leaderboardModal.classList.add('hidden'));
 
-    this.openSettingsBtn.addEventListener('click', () => {
-      this.serverUrlInput.value = this.cb.getServerUrl?.() || '';
-      this.settingsModal.classList.remove('hidden');
-    });
-    this.closeSettingsBtn.addEventListener('click', () => this.settingsModal.classList.add('hidden'));
-    this.clearServerUrlBtn.addEventListener('click', () => {
-      this.serverUrlInput.value = '';
-      this.cb.onSaveServerUrl?.('');
-      this.settingsModal.classList.add('hidden');
-    });
-    this.saveServerUrlBtn.addEventListener('click', () => {
-      this.cb.onSaveServerUrl?.(this.serverUrlInput.value.trim());
-      this.settingsModal.classList.add('hidden');
-    });
-
     this.weaponBar.addEventListener('click', (e) => {
+      if (document.body.classList.contains('hud-editing')) return;
       const btn = e.target.closest('button[data-weapon]');
       if (btn) this.cb.onSelectWeapon?.(btn.dataset.weapon);
     });
 
-    // Ergonomic Fire hold button (works smoothly with both touch & mouse!)
     const startFire = (e) => {
+      if (document.body.classList.contains('hud-editing')) return;
       e.preventDefault();
       this.fireBtn.classList.add('pressed');
       this.cb.onFireChange?.(true);
     };
     const endFire = (e) => {
-      if (e) e.preventDefault();
+      if (e && document.body.classList.contains('hud-editing')) return;
       this.fireBtn.classList.remove('pressed');
       this.cb.onFireChange?.(false);
     };
@@ -258,14 +298,18 @@ export class UIController {
     this.fireBtn.addEventListener('touchend', endFire, { passive: false });
     this.fireBtn.addEventListener('touchcancel', endFire, { passive: false });
     this.fireBtn.addEventListener('mousedown', startFire);
-    window.addEventListener('mouseup', () => {
-      this.fireBtn.classList.remove('pressed');
-      this.cb.onFireChange?.(false);
-    });
+    window.addEventListener('mouseup', () => endFire());
 
-    this.reloadBtn.addEventListener('click', () => this.cb.onReload?.());
-    this.topReloadPill?.addEventListener('click', () => this.cb.onReload?.());
-    this.shieldBtn.addEventListener('click', () => this.cb.onShieldBoost?.());
+    this.scopeBtn.addEventListener('click', () => {
+      if (!document.body.classList.contains('hud-editing')) this.cb.onToggleScope?.();
+    });
+    this.reloadBtn.addEventListener('click', () => {
+      if (!document.body.classList.contains('hud-editing')) this.cb.onReload?.();
+    });
+    this.topReloadPill.addEventListener('click', () => this.cb.onReload?.());
+    this.shieldBtn.addEventListener('click', () => {
+      if (!document.body.classList.contains('hud-editing')) this.cb.onShieldBoost?.();
+    });
 
     this.targetStrip.addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-target-id]');
@@ -285,92 +329,50 @@ export class UIController {
     return v;
   }
 
-  setBusy(busy) {
-    this.createRoomBtn.disabled = busy;
-    this.joinRoomBtn.disabled = busy;
+  setBusy(b) { this.createRoomBtn.disabled = b; this.joinRoomBtn.disabled = b; }
+  setConnection(ok, note = '') {
+    this.connStatus.textContent = ok ? 'Server Online' : note || 'Offline (Solo ready)';
+    this.connStatus.classList.toggle('online', ok);
+    this.connStatus.classList.toggle('offline', !ok);
   }
-
-  setConnection(connected, note = '') {
-    this.connStatus.textContent = connected
-      ? 'Server Online'
-      : note || 'Offline (Solo AR still works!)';
-    this.connStatus.classList.toggle('online', connected);
-    this.connStatus.classList.toggle('offline', !connected);
+  setDbStatus(fs) {
+    this.dbStatus.textContent = !fs ? 'DB: Local Solo' : fs.enabled ? 'DB: Firestore LIVE' : 'DB: Memory Mode';
   }
-
-  setDbStatus(firestore) {
-    if (!firestore) {
-      this.dbStatus.textContent = 'DB: Local Solo';
-      return;
-    }
-    this.dbStatus.textContent = firestore.enabled
-      ? 'DB: Firestore LIVE'
-      : 'DB: Memory Fallback';
+  setPing(ms) { this.pingBadge.textContent = `${ms}ms`; }
+  setAiStatus(txt) { this.aiStatusChip.textContent = txt; }
+  setHoloActive(a) { this.holoBtn.classList.toggle('active', a); }
+  setScopeActive(a) { this.scopeBtn.classList.toggle('active', a); }
+  setMuted(m) {
+    const lbl = m ? 'SFX: OFF' : 'SFX: ON';
+    this.lobbyMuteBtn.textContent = lbl;
+    this.muteToggleSettingsBtn.textContent = lbl;
   }
-
-  setPing(ms) {
-    this.pingBadge.textContent = `${ms} ms`;
-  }
-
-  setAiStatus(text) {
-    this.aiStatusChip.textContent = text;
-  }
-
-  setHoloActive(active) {
-    this.holoBtn.classList.toggle('active', active);
-  }
-
-  setMuted(muted) {
-    this.lobbyMuteBtn.textContent = muted ? 'SFX: OFF' : 'SFX: ON';
-    this.muteLabel.textContent = muted ? 'OFF' : 'SFX';
-    this.muteBtn.classList.toggle('active', !muted);
-  }
-
-  showCameraError(msg) {
-    this.cameraErrorText.textContent = msg;
-    this.cameraErrorBanner.classList.remove('hidden');
-  }
-
-  hideCameraError() {
-    this.cameraErrorBanner.classList.add('hidden');
-  }
-
-  showError(msg) {
-    this.lobbyError.textContent = msg;
-    this.lobbyError.classList.remove('hidden');
-  }
-
-  clearError() {
-    this.lobbyError.textContent = '';
-    this.lobbyError.classList.add('hidden');
-  }
+  showCameraError(msg) { this.cameraErrorText.textContent = msg; this.cameraErrorBanner.classList.remove('hidden'); }
+  hideCameraError() { this.cameraErrorBanner.classList.add('hidden'); }
+  showError(msg) { this.lobbyError.textContent = msg; this.lobbyError.classList.remove('hidden'); }
+  clearError() { this.lobbyError.textContent = ''; this.lobbyError.classList.add('hidden'); }
 
   enterSolo() {
     this.mode = 'solo';
-    this.roomCode = '';
     this.myId = null;
+    this.roomCode = '';
+    this.lastHudKey = '';
     this.feedIds.clear();
     this.killFeed.replaceChildren();
     this.lobbyOverlay.classList.add('hidden');
     this.matchEndOverlay.classList.add('hidden');
     this.hud.classList.remove('hidden');
-
     this.hudModeLabel.textContent = 'SOLO';
     this.hudRoomCode.textContent = 'AR';
-    this.scoreLimitLabel.textContent = 'AR PRACTICE';
-    this.scoreBars.classList.add('hidden');
     this.pingBadge.classList.add('hidden');
     this.targetStrip.classList.add('hidden');
     this.respawnBanner.classList.add('hidden');
-
     this.sbRoomCode.textContent = 'SOLO';
-    this.sbTitle.textContent = 'AR PRACTICE';
+    this.sbTitle.textContent = 'MENU';
     this.sbTeams.classList.add('hidden');
     this.sbSoloSummary.classList.remove('hidden');
-    document.querySelectorAll('.mp-only').forEach((el) => el.classList.add('hidden'));
-    document.querySelectorAll('.host-only').forEach((el) => el.classList.add('hidden'));
+    document.querySelectorAll('.mp-only,.host-only').forEach((el) => el.classList.add('hidden'));
     document.querySelectorAll('.solo-only').forEach((el) => el.classList.remove('hidden'));
-    document.body.classList.remove('team-magenta');
     this.setScoreboardOpen(false);
   }
 
@@ -379,26 +381,24 @@ export class UIController {
     this.roomCode = code;
     this.myId = playerId;
     this.selectedEnemyId = null;
+    this.lastHudKey = '';
+    this.lastEnemiesKey = '';
     this.feedIds.clear();
     this.killFeed.replaceChildren();
-
     this.lobbyOverlay.classList.add('hidden');
     this.matchEndOverlay.classList.add('hidden');
     this.hud.classList.remove('hidden');
-
     this.hudModeLabel.textContent = 'ROOM';
     this.hudRoomCode.textContent = code;
     this.sbRoomCode.textContent = code;
-    this.sbTitle.textContent = 'TEAM SCOREBOARD';
-    this.scoreBars.classList.remove('hidden');
+    this.sbTitle.textContent = 'SCOREBOARD';
     this.pingBadge.classList.remove('hidden');
     this.targetStrip.classList.remove('hidden');
-
     this.sbTeams.classList.remove('hidden');
     this.sbSoloSummary.classList.add('hidden');
     document.querySelectorAll('.mp-only').forEach((el) => el.classList.remove('hidden'));
     document.querySelectorAll('.solo-only').forEach((el) => el.classList.add('hidden'));
-    this.setTeamTheme(team);
+    this.setScopeActive(false);
     this.setScoreboardOpen(false);
     this.updateMultiplayerState(state);
   }
@@ -407,84 +407,78 @@ export class UIController {
     this.mode = 'lobby';
     this.myId = null;
     this.roomCode = '';
-    this.selectedEnemyId = null;
     this.hud.classList.add('hidden');
     this.scoreboardModal.classList.add('hidden');
     this.matchEndOverlay.classList.add('hidden');
     this.respawnBanner.classList.add('hidden');
     this.cameraErrorBanner.classList.add('hidden');
     this.lobbyOverlay.classList.remove('hidden');
-    document.body.classList.remove('team-magenta');
+    this.setScopeActive(false);
   }
 
-  setTeamTheme(team) {
-    document.body.classList.toggle('team-magenta', team === 'magenta');
-  }
-
-  setScoreboardOpen(open) {
-    this.scoreboardModal.classList.toggle('hidden', !open);
-  }
+  setScoreboardOpen(o) { this.scoreboardModal.classList.toggle('hidden', !o); }
 
   updateSoloHUD(snap) {
-    this.scoreCyan.textContent = String(snap.kills);
-    this.scoreMagenta.textContent = String(snap.headshots);
-    this.soloKillsVal.textContent = String(snap.kills);
-    this.soloHeadshotsVal.textContent = String(snap.headshots);
-    this.soloStreakVal.textContent = String(snap.streak);
-    this.applyVitalsAndWeapons(snap);
+    this.applyVitalsAndWeapons(snap, snap.kills, snap.headshots, snap.streak);
   }
 
   updateMultiplayerState(state) {
     if (!state) return;
     this.hostId = state.hostId;
     this.scoreLimit = state.scoreLimit || 20;
-    this.scoreLimitLabel.textContent = `FIRST TO ${this.scoreLimit}`;
-
-    const c = state.teamScores?.cyan || 0;
-    const m = state.teamScores?.magenta || 0;
-    this.scoreCyan.textContent = String(c);
-    this.scoreMagenta.textContent = String(m);
-    this.sbScoreCyan.textContent = String(c);
-    this.sbScoreMagenta.textContent = String(m);
-    this.barCyan.style.width = `${Math.min(100, (c / this.scoreLimit) * 100)}%`;
-    this.barMagenta.style.width = `${Math.min(100, (m / this.scoreLimit) * 100)}%`;
-
     const isHost = Boolean(this.myId && this.myId === this.hostId);
     document.querySelectorAll('.host-only').forEach((el) => el.classList.toggle('hidden', !isHost));
 
+    const c = state.teamScores?.cyan || 0;
+    const m = state.teamScores?.magenta || 0;
+    this.sbScoreCyan.textContent = String(c);
+    this.sbScoreMagenta.textContent = String(m);
+
     const me = (state.players || []).find((p) => p.id === this.myId);
     if (me) {
-      this.setTeamTheme(me.team);
-      this.applyVitalsAndWeapons(me);
-      if (me.alive) {
-        this.respawnBanner.classList.add('hidden');
-      } else {
+      this.applyVitalsAndWeapons(me, c, m, 0);
+      if (me.alive) this.respawnBanner.classList.add('hidden');
+      else {
         this.respawnBanner.classList.remove('hidden');
         this.respawnSeconds.textContent = (Math.max(0, me.respawnLeftMs) / 1000).toFixed(1);
       }
 
-      // Populate enemy lock-on selector chips
       const enemies = (state.players || []).filter((p) => p.team !== me.team && p.alive);
       if (this.selectedEnemyId && !enemies.some((e) => e.id === this.selectedEnemyId)) {
         this.selectedEnemyId = null;
         this.cb.onSelectEnemy?.(null);
       }
-      this.renderTargetStrip(enemies);
+      const eKey = enemies.map((e) => `${e.id}:${e.hp + e.shield}`).join(',') + `|${this.selectedEnemyId}`;
+      if (eKey !== this.lastEnemiesKey) {
+        this.lastEnemiesKey = eKey;
+        this.renderTargetStrip(enemies);
+      }
     }
 
     this.renderScoreboard(state.scoreboard || []);
-
     if (Array.isArray(state.killFeed)) {
-      const rev = [...state.killFeed].reverse();
-      for (const entry of rev) {
-        if (!this.feedIds.has(entry.id)) {
-          this.pushKillFeed(entry);
-        }
+      for (const entry of [...state.killFeed].reverse()) {
+        if (!this.feedIds.has(entry.id)) this.pushKillFeed(entry);
       }
     }
   }
 
-  applyVitalsAndWeapons(snap) {
+  applyVitalsAndWeapons(snap, scL, scR, streak) {
+    const curAmmo = snap.ammo ? (snap.ammo[snap.weapon] ?? 0) : 0;
+    const reloadBucket = Math.ceil((snap.reloadLeftMs || 0) / 80);
+    const boostSec = Math.ceil((snap.shieldBoostLeftMs || 0) / 1000);
+    const key = `${scL}|${scR}|${streak}|${snap.hp}|${snap.shield}|${snap.weapon}|${curAmmo}|${reloadBucket}|${boostSec}`;
+    if (key === this.lastHudKey) return;
+    this.lastHudKey = key;
+
+    this.scoreCyan.textContent = String(scL);
+    this.scoreMagenta.textContent = String(scR);
+    if (this.mode === 'solo') {
+      this.soloKillsVal.textContent = String(scL);
+      this.soloHeadshotsVal.textContent = String(scR);
+      this.soloStreakVal.textContent = String(streak);
+    }
+
     const hp = Math.max(0, Math.round(snap.hp || 0));
     const sh = Math.max(0, Math.round(snap.shield || 0));
     this.hpText.textContent = String(hp);
@@ -492,35 +486,20 @@ export class UIController {
     this.shieldText.textContent = String(sh);
     this.shieldBar.style.width = `${Math.min(100, (sh / 50) * 100)}%`;
 
-    const boostLeft = Math.max(0, snap.shieldBoostLeftMs || 0);
-    this.shieldBtn.textContent = boostLeft > 0 ? `${Math.ceil(boostLeft / 1000)}s` : 'SHD';
-    this.shieldBtn.style.opacity = boostLeft > 0 ? '0.55' : '1';
+    this.shieldBtn.textContent = boostSec > 0 ? `${boostSec}s` : 'SHD';
+    this.shieldBtn.style.opacity = boostSec > 0 ? '0.55' : '1';
 
-    this.weaponBar.querySelectorAll('.weapon-slot').forEach((slot) => {
-      const wid = slot.dataset.weapon;
-      const isActive = wid === snap.weapon;
-      slot.classList.toggle('active', isActive);
-      const ammoEl = slot.querySelector('.slot-ammo');
-      if (ammoEl && snap.ammo && snap.ammo[wid] !== undefined) {
-        ammoEl.textContent = String(snap.ammo[wid]);
-      }
-      const rBar = slot.querySelector('.slot-reload');
-      if (rBar) {
-        if (isActive && snap.reloadLeftMs > 0) {
-          const total = WEAPONS[wid]?.reloadMs || 1000;
-          rBar.style.width = `${Math.min(100, (1 - snap.reloadLeftMs / total) * 100)}%`;
-        } else {
-          rBar.style.width = '0%';
-        }
-      }
-    });
+    for (const chip of this.weaponChips) {
+      const wid = chip.dataset.weapon;
+      chip.classList.toggle('active', wid === snap.weapon);
+      const aEl = chip.querySelector('strong');
+      if (aEl && snap.ammo && snap.ammo[wid] !== undefined) aEl.textContent = String(snap.ammo[wid]);
+    }
 
-    // Update top TAP / TILT UP TO RELOAD pill
-    if (this.topReloadPill && snap.weapon && WEAPONS[snap.weapon]) {
-      const spec = WEAPONS[snap.weapon];
-      const curAmmo = snap.ammo ? (snap.ammo[snap.weapon] ?? spec.magSize) : spec.magSize;
+    const spec = WEAPONS[snap.weapon];
+    if (spec) {
       const reloading = (snap.reloadLeftMs || 0) > 0;
-      const lowAmmo = curAmmo <= Math.max(1, Math.floor(spec.magSize * 0.25));
+      const low = curAmmo <= Math.max(1, Math.floor(spec.magSize * 0.25));
       if (reloading) {
         const pct = Math.min(100, (1 - snap.reloadLeftMs / spec.reloadMs) * 100);
         this.topReloadPill.classList.remove('hidden', 'empty');
@@ -530,11 +509,11 @@ export class UIController {
       } else if (curAmmo === 0) {
         this.topReloadPill.classList.remove('hidden', 'reloading');
         this.topReloadPill.classList.add('empty');
-        this.topReloadText.textContent = 'EMPTY! TAP / TILT UP TO RELOAD';
+        this.topReloadText.textContent = 'EMPTY · TAP / TILT TO RELOAD';
         this.topReloadFill.style.width = '0%';
-      } else if (lowAmmo) {
+      } else if (low) {
         this.topReloadPill.classList.remove('hidden', 'reloading', 'empty');
-        this.topReloadText.textContent = `LOW AMMO (${curAmmo}) · TAP / TILT UP TO RELOAD`;
+        this.topReloadText.textContent = `LOW (${curAmmo}) · TAP / TILT RELOAD`;
         this.topReloadFill.style.width = '0%';
       } else {
         this.topReloadPill.classList.add('hidden');
@@ -545,74 +524,42 @@ export class UIController {
 
   renderTargetStrip(enemies) {
     this.targetStrip.replaceChildren();
-    if (enemies.length === 0) return;
-
     for (const e of enemies.slice(0, 4)) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `target-chip${e.id === this.selectedEnemyId ? ' selected' : ''}`;
       btn.dataset.targetId = e.id;
-
-      const name = document.createElement('span');
-      name.textContent = e.nickname;
-      const hp = document.createElement('span');
-      hp.textContent = `${e.hp + e.shield}`;
-
-      btn.append(name, hp);
+      const nm = document.createElement('span'); nm.textContent = e.nickname;
+      const hp = document.createElement('span'); hp.textContent = String(e.hp + e.shield);
+      btn.append(nm, hp);
       this.targetStrip.appendChild(btn);
     }
   }
 
   renderScoreboard(list) {
-    const cyan = [];
-    const magenta = [];
-    for (const p of list) {
-      if (p.team === 'cyan') cyan.push(p);
-      else magenta.push(p);
-    }
-    this.fillTeamList(this.sbListCyan, cyan);
-    this.fillTeamList(this.sbListMagenta, magenta);
+    const cyan = list.filter((p) => p.team === 'cyan');
+    const mag = list.filter((p) => p.team !== 'cyan');
+    this.fillTeam(this.sbListCyan, cyan);
+    this.fillTeam(this.sbListMagenta, mag);
   }
 
-  fillTeamList(container, players) {
+  fillTeam(container, arr) {
     container.replaceChildren();
-    if (players.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'sb-empty';
-      empty.textContent = 'No pilots yet';
-      container.appendChild(empty);
-      return;
+    if (arr.length === 0) {
+      const e = document.createElement('div'); e.className = 'sb-empty'; e.textContent = 'Empty';
+      container.appendChild(e); return;
     }
-    for (const p of players) {
-      const row = document.createElement('div');
-      row.className = `sb-row${p.id === this.myId ? ' is-me' : ''}`;
-
-      const nm = document.createElement('span');
-      nm.className = 'sb-name';
-      nm.textContent = p.nickname;
-      if (p.isHost) {
-        const tag = document.createElement('span');
-        tag.className = 'sb-tag';
-        tag.textContent = 'HOST';
-        nm.appendChild(tag);
-      } else if (p.isBot) {
-        const tag = document.createElement('span');
-        tag.className = 'sb-tag';
-        tag.textContent = 'BOT';
+    for (const p of arr) {
+      const row = document.createElement('div'); row.className = `sb-row${p.id === this.myId ? ' is-me' : ''}`;
+      const nm = document.createElement('span'); nm.className = 'sb-name'; nm.textContent = p.nickname;
+      if (p.isHost || p.isBot) {
+        const tag = document.createElement('span'); tag.className = 'sb-tag'; tag.textContent = p.isHost ? 'HOST' : 'BOT';
         nm.appendChild(tag);
       }
-
-      const k = document.createElement('span');
-      k.className = 'sb-num';
-      k.textContent = String(p.kills);
-      const d = document.createElement('span');
-      d.className = 'sb-num';
-      d.textContent = String(p.deaths);
-      const hs = document.createElement('span');
-      hs.className = 'sb-num';
-      hs.textContent = String(p.headshots || 0);
-
-      row.append(nm, k, d, hs);
+      const k = document.createElement('span'); k.className = 'sb-num'; k.textContent = String(p.kills);
+      const d = document.createElement('span'); d.className = 'sb-num'; d.textContent = String(p.deaths);
+      const h = document.createElement('span'); h.className = 'sb-num'; h.textContent = String(p.headshots || 0);
+      row.append(nm, k, d, h);
       container.appendChild(row);
     }
   }
@@ -620,67 +567,34 @@ export class UIController {
   pushKillFeed(entry) {
     if (!entry || this.feedIds.has(entry.id)) return;
     this.feedIds.add(entry.id);
-
-    const item = document.createElement('div');
-    item.className = 'feed-item';
-
-    const killer = document.createElement('span');
-    killer.className = entry.killerTeam === 'cyan' ? 'feed-cyan' : 'feed-magenta';
-    killer.textContent = entry.killerName;
-
-    const tag = document.createElement('span');
-    tag.className = `feed-tag${entry.hitZone === 'head' ? ' head' : ''}`;
-    tag.textContent = `${WEAPON_LABELS[entry.weapon] || 'LASER'}${entry.hitZone === 'head' ? ' ★' : ''}`;
-
-    const victim = document.createElement('span');
-    victim.className = entry.victimTeam === 'cyan' ? 'feed-cyan' : 'feed-magenta';
-    victim.textContent = entry.victimName;
-
-    item.append(killer, tag, victim);
-    this.killFeed.prepend(item);
-
-    while (this.killFeed.children.length > 5) {
-      this.killFeed.lastChild.remove();
-    }
-    setTimeout(() => {
-      item.classList.add('fade-out');
-      setTimeout(() => item.remove(), 350);
-    }, 4800);
+    const el = document.createElement('div'); el.className = 'feed-item';
+    const k = document.createElement('span'); k.className = entry.killerTeam === 'cyan' ? 'feed-cyan' : 'feed-magenta'; k.textContent = entry.killerName;
+    const t = document.createElement('span'); t.className = `feed-tag${entry.hitZone === 'head' ? ' head' : ''}`;
+    t.textContent = `${WEAPON_LABELS[entry.weapon] || 'GUN'}${entry.hitZone === 'head' ? '★' : ''}`;
+    const v = document.createElement('span'); v.className = entry.victimTeam === 'cyan' ? 'feed-cyan' : 'feed-magenta'; v.textContent = entry.victimName;
+    el.append(k, t, v);
+    this.killFeed.prepend(el);
+    while (this.killFeed.children.length > 4) this.killFeed.lastChild.remove();
+    setTimeout(() => { el.classList.add('fade-out'); setTimeout(() => el.remove(), 300); }, 4200);
   }
 
   renderLeaderboard(data) {
-    this.lbSourceTag.textContent = data?.source === 'firestore'
-      ? 'FIREBASE FIRESTORE (LIVE)'
-      : 'IN-MEMORY FALLBACK (SET FIREBASE ENV FOR PERSISTENCE)';
+    this.lbSourceTag.textContent = data?.source === 'firestore' ? 'FIRESTORE LIVE' : 'MEMORY FALLBACK';
     this.lbList.replaceChildren();
-    const players = data?.players || [];
-    if (players.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'sb-empty';
-      empty.textContent = 'No completed matches recorded yet.';
-      this.lbList.appendChild(empty);
-      return;
+    const list = data?.players || [];
+    if (list.length === 0) {
+      const e = document.createElement('div'); e.className = 'sb-empty'; e.textContent = 'No matches yet.';
+      this.lbList.appendChild(e); return;
     }
-    players.forEach((p, idx) => {
-      const row = document.createElement('div');
-      row.className = 'lb-row';
-      const rank = document.createElement('span');
-      rank.className = 'sb-num';
-      rank.textContent = `#${idx + 1}`;
-      const nm = document.createElement('span');
-      nm.className = 'sb-name';
-      nm.textContent = p.nickname;
-      const k = document.createElement('span');
-      k.className = 'sb-num';
-      k.textContent = String(p.totalKills || 0);
-      const hs = document.createElement('span');
-      hs.className = 'sb-num';
-      hs.textContent = String(p.headshots || 0);
-      const w = document.createElement('span');
-      w.className = 'sb-num';
-      w.textContent = String(p.wins || 0);
-      row.append(rank, nm, k, hs, w);
-      this.lbList.appendChild(row);
+    list.forEach((p, i) => {
+      const r = document.createElement('div'); r.className = 'lb-row';
+      const rk = document.createElement('span'); rk.className = 'sb-num'; rk.textContent = `#${i + 1}`;
+      const nm = document.createElement('span'); nm.className = 'sb-name'; nm.textContent = p.nickname;
+      const k = document.createElement('span'); k.className = 'sb-num'; k.textContent = String(p.totalKills || 0);
+      const hs = document.createElement('span'); hs.className = 'sb-num'; hs.textContent = String(p.headshots || 0);
+      const w = document.createElement('span'); w.className = 'sb-num'; w.textContent = String(p.wins || 0);
+      r.append(rk, nm, k, hs, w);
+      this.lbList.appendChild(r);
     });
   }
 
@@ -693,9 +607,7 @@ export class UIController {
     this.meScoreCyan.textContent = String(data.teamScores?.cyan ?? 0);
     this.meScoreMagenta.textContent = String(data.teamScores?.magenta ?? 0);
     this.rematchCountdown.textContent = String(Math.ceil((data.rematchLeftMs || 9000) / 1000));
-    this.meMvp.textContent = data.mvp
-      ? `MVP: ${data.mvp.nickname} (${data.mvp.kills}K · ${data.mvp.headshots || 0}HS)`
-      : '';
+    this.meMvp.textContent = data.mvp ? `MVP: ${data.mvp.nickname} (${data.mvp.kills}K)` : '';
   }
 
   hideMatchEnd() {
@@ -706,15 +618,11 @@ export class UIController {
 
   async copyInvite() {
     if (!this.roomCode) return;
-    const base = window.location.protocol.startsWith('http') && !window.location.hostname.includes('localhost')
-      ? `${window.location.origin}${window.location.pathname}`
-      : '';
-    const text = base ? `${base}?room=${this.roomCode}` : this.roomCode;
     try {
-      await navigator.clipboard.writeText(text);
-      this.toast(`Copied! Room code: ${this.roomCode}`);
+      await navigator.clipboard.writeText(this.roomCode);
+      this.toast(`Copied code: ${this.roomCode}`);
     } catch {
-      this.toast(`Room Code: ${this.roomCode}`);
+      this.toast(`Code: ${this.roomCode}`);
     }
   }
 
@@ -723,6 +631,6 @@ export class UIController {
     el.className = `toast${error ? ' error' : ''}`;
     el.textContent = msg;
     this.toastStack.appendChild(el);
-    setTimeout(() => el.remove(), 2600);
+    setTimeout(() => el.remove(), 2200);
   }
 }

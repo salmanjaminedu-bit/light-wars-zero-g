@@ -4,35 +4,33 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#04070f" />
-  <meta name="description" content="Light Wars: Zero-G AR — real-time camera shooter with MediaPipe person detection, multiplayer rooms, and Firebase Firestore." />
   <title>Light Wars: Zero-G AR</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <!-- Live Camera Feed (Back camera default) -->
+  <!-- Live Camera Feed -->
   <video id="cameraVideo" class="camera-video" playsinline muted autoplay></video>
 
-  <!-- Transparent 60 FPS AR HUD Canvas Overlay -->
-  <canvas id="arCanvas" aria-label="AR Camera Targeting Overlay"></canvas>
+  <!-- Lightweight 2D Targeting & Crosshair Overlay -->
+  <canvas id="arCanvas" aria-label="AR Targeting Overlay"></canvas>
 
-  <!-- Real-time 3D WebGL AK-47 / Weapon Viewmodel Canvas (Three.js PBR, offline bundled) -->
+  <!-- Optimized 3D WebGL AK-47 Viewmodel (Three.js, bundled offline) -->
   <canvas id="gun3dCanvas" class="gun3d-canvas" aria-hidden="true"></canvas>
 
-  <!-- Toast notifications -->
+  <!-- Toasts -->
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
   <!-- LOBBY OVERLAY -->
   <div id="lobbyOverlay" class="overlay lobby-overlay">
-    <div class="lobby-card glass-panel">
+    <div class="lobby-card panel">
       <div class="brand">
-        <div class="brand-badge">AR CAMERA · MEDIAPIPE AI · FIRESTORE</div>
+        <div class="brand-badge">3D AK-47 · AR CAMERA · MULTIPLAYER</div>
         <h1 class="brand-title">LIGHT WARS <span class="brand-sub">AR</span></h1>
-        <p class="brand-tagline">Point your back camera at real players. AI locks the body &amp; head. Shoot to score.</p>
       </div>
 
       <div class="lobby-form">
         <label class="field">
-          <span class="field-label">Callsign</span>
+          <span class="field-label">Name</span>
           <input id="nicknameInput" type="text" maxlength="16" placeholder="Enter your name..." autocomplete="off" spellcheck="false" />
         </label>
 
@@ -42,7 +40,7 @@
             <div class="segmented" id="teamPicker">
               <button type="button" class="seg-btn active" data-team="auto">Auto</button>
               <button type="button" class="seg-btn seg-cyan" data-team="cyan">Cyan</button>
-              <button type="button" class="seg-btn seg-magenta" data-team="magenta">Magenta</button>
+              <button type="button" class="seg-btn seg-magenta" data-team="magenta">Mag</button>
             </div>
           </div>
           <div class="field field-compact">
@@ -55,11 +53,9 @@
           </div>
         </div>
 
-        <button id="soloArBtn" type="button" class="btn btn-primary btn-lg">
-          START AR CAMERA (SOLO PRACTICE)
-        </button>
+        <button id="soloArBtn" type="button" class="btn btn-primary btn-lg">PLAY AR (3D AK-47)</button>
 
-        <div class="divider"><span>MULTIPLAYER ROOMS</span></div>
+        <div class="divider"><span>ONLINE ROOM</span></div>
 
         <div class="mp-row">
           <button id="createRoomBtn" type="button" class="btn btn-secondary">Create Room</button>
@@ -73,7 +69,7 @@
 
         <div class="quick-links">
           <button id="openLeaderboardBtn" type="button" class="link-chip">Leaderboard</button>
-          <button id="openSettingsBtn" type="button" class="link-chip">Server URL</button>
+          <button id="openSettingsBtn" type="button" class="link-chip">Settings</button>
           <button id="lobbyMuteBtn" type="button" class="link-chip">SFX: ON</button>
         </div>
       </div>
@@ -85,56 +81,37 @@
     </div>
   </div>
 
-  <!-- IN-GAME AR HUD -->
+  <!-- CLEAN FREE FIRE–STYLE IN-GAME HUD (ALL CONTROLS DRAGGABLE IN CUSTOMIZE MODE!) -->
   <div id="hud" class="hud hidden">
-    <!-- Top Left: Mode / Room / Status -->
-    <div class="hud-tl">
-      <button id="roomBadge" type="button" class="room-pill glass-chip" title="Tap to copy invite link">
-        <span id="hudModeLabel" class="pill-label">SOLO</span>
+    <!-- Top Compact Score + Room Code (Draggable) -->
+    <div id="hudScore" class="hud-draggable score-pill" data-hud-id="score">
+      <span class="sc-cyan" id="scoreCyan">0</span>
+      <button id="roomBadge" type="button" class="code-mid">
+        <span id="hudModeLabel">SOLO</span>
         <strong id="hudRoomCode">AR</strong>
       </button>
-      <div class="hud-status-row">
-        <span id="aiStatusChip" class="status-chip glass-chip">AI: Loading...</span>
-        <span id="pingBadge" class="status-chip glass-chip hidden">-- ms</span>
-      </div>
+      <span class="sc-mag" id="scoreMagenta">0</span>
     </div>
 
-    <!-- Top Center: Score -->
-    <div class="hud-tc glass-chip">
-      <div class="score-side score-cyan">
-        <span class="team-dot"></span>
-        <strong id="scoreCyan">0</strong>
-      </div>
-      <div class="score-center">
-        <span id="scoreLimitLabel">AR PRACTICE</span>
-        <div id="scoreBars" class="score-bars hidden">
-          <div class="score-track track-cyan"><div id="barCyan" class="score-fill fill-cyan"></div></div>
-          <div class="score-track track-magenta"><div id="barMagenta" class="score-fill fill-magenta"></div></div>
-        </div>
-      </div>
-      <div class="score-side score-magenta">
-        <strong id="scoreMagenta">0</strong>
-        <span class="team-dot"></span>
-      </div>
-    </div>
-
-    <!-- Top Right: Camera, Holo, Audio, Menu -->
+    <!-- Top Right Utility Icons -->
     <div class="hud-tr">
-      <button id="flipCamBtn" type="button" class="chip-icon-btn" title="Flip Camera" aria-label="Flip Camera">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-          <path d="M9 13a3 3 0 1 0 6 0"></path>
-          <polyline points="17 11 15 13 13 11"></polyline>
+      <button id="hudSettingsBtn" type="button" class="top-icon" title="Settings & Sensitivity" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
         </svg>
       </button>
-      <button id="holoBtn" type="button" class="chip-icon-btn" title="Toggle Holo Test Targets" aria-label="Toggle Holo Targets">
+      <button id="flipCamBtn" type="button" class="top-icon" title="Flip Camera" aria-label="Flip Camera">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+          <circle cx="12" cy="13" r="3"></circle>
+        </svg>
+      </button>
+      <button id="holoBtn" type="button" class="top-icon" title="Holo Targets" aria-label="Holo Targets">
         <span class="mini-txt">HOLO</span>
       </button>
-      <button id="muteBtn" type="button" class="chip-icon-btn" title="Toggle Sound" aria-label="Toggle Sound">
-        <span id="muteLabel" class="mini-txt">SFX</span>
-      </button>
-      <button id="menuBtn" type="button" class="chip-icon-btn" title="Scoreboard & Menu" aria-label="Scoreboard and Menu">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <button id="menuBtn" type="button" class="top-icon" title="Menu" aria-label="Menu">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="4" y1="6" x2="20" y2="6"></line>
           <line x1="4" y1="12" x2="20" y2="12"></line>
           <line x1="4" y1="18" x2="20" y2="18"></line>
@@ -142,17 +119,14 @@
       </button>
     </div>
 
-    <!-- Camera Error Card (shown if camera denied / HTTP blocked) -->
-    <div id="cameraErrorBanner" class="cam-error glass-chip hidden">
-      <p id="cameraErrorText">Camera access needed for AR mode.</p>
-      <div class="cam-error-actions">
-        <button id="retryCamBtn" type="button" class="btn btn-secondary btn-sm">Retry Camera</button>
-        <button id="enableHoloFallbackBtn" type="button" class="btn btn-outline btn-sm">Use Holo Targets</button>
-      </div>
+    <!-- Top Left Minimal AI / FPS / Ping Tag -->
+    <div class="hud-tl">
+      <span id="aiStatusChip" class="tiny-tag">AI: OFF</span>
+      <span id="pingBadge" class="tiny-tag hidden">--ms</span>
     </div>
 
-    <!-- Top Reload Tap Pill (tap or tilt/shake phone up to reload!) -->
-    <button id="topReloadPill" type="button" class="top-reload-pill glass-chip hidden">
+    <!-- Top Reload Banner (Tap or Tilt/Shake Phone) -->
+    <button id="topReloadPill" type="button" class="top-reload-pill hidden">
       <span id="topReloadText">TAP / TILT UP TO RELOAD</span>
       <span id="topReloadFill" class="top-reload-fill"></span>
     </button>
@@ -160,84 +134,93 @@
     <!-- Kill Feed -->
     <div id="killFeed" class="kill-feed" aria-live="polite"></div>
 
-    <!-- Multiplayer Enemy Target Selector Strip -->
+    <!-- Multiplayer Target Selector Chips -->
     <div id="targetStrip" class="target-strip hidden"></div>
+
+    <!-- Camera Error Fallback -->
+    <div id="cameraErrorBanner" class="cam-error panel hidden">
+      <p id="cameraErrorText">Camera unavailable.</p>
+      <div class="cam-error-actions">
+        <button id="retryCamBtn" type="button" class="btn btn-secondary btn-sm">Retry</button>
+        <button id="enableHoloFallbackBtn" type="button" class="btn btn-outline btn-sm">Use HOLO</button>
+      </div>
+    </div>
 
     <!-- Respawn Overlay -->
     <div id="respawnBanner" class="respawn-banner hidden">
-      <div class="respawn-card glass-chip">
+      <div class="respawn-card panel">
         <span class="respawn-title">ELIMINATED</span>
         <span class="respawn-time"><strong id="respawnSeconds">2.6</strong>s</span>
       </div>
     </div>
 
-    <!-- Bottom Tactical Controls -->
-    <div class="hud-bottom">
-      <!-- Vitals -->
-      <div class="vitals-row">
-        <div class="vital-box">
-          <div class="vital-meta"><span>SHIELD</span><strong id="shieldText">25</strong></div>
-          <div class="vital-track"><div id="shieldBar" class="vital-fill shield-fill"></div></div>
-        </div>
-        <div class="vital-box">
-          <div class="vital-meta"><span>HULL</span><strong id="hpText">100</strong></div>
-          <div class="vital-track"><div id="hpBar" class="vital-fill hp-fill"></div></div>
-        </div>
-      </div>
+    <!-- LEFT SIDE DRAGGABLE CONTROLS (Scope / Reload / Shield) -->
+    <button id="scopeBtn" type="button" class="hud-draggable ff-btn ff-scope" data-hud-id="scope" aria-label="Scope">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="8"></circle>
+        <line x1="12" y1="2" x2="12" y2="6"></line>
+        <line x1="12" y1="18" x2="12" y2="22"></line>
+        <line x1="2" y1="12" x2="6" y2="12"></line>
+        <line x1="18" y1="12" x2="22" y2="12"></line>
+        <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
+      </svg>
+    </button>
 
-      <!-- Actions Row: Weapon Bar + Ergonomic Fire / Reload / Shield -->
-      <div class="controls-row">
-        <div id="weaponBar" class="weapon-bar">
-          <button type="button" class="weapon-slot weapon-ak active" data-weapon="ak47">
-            <span class="slot-key">1</span>
-            <span class="slot-name">AK-47</span>
-            <span class="slot-ammo" data-ammo="ak47">30</span>
-            <span class="slot-reload"></span>
-          </button>
-          <button type="button" class="weapon-slot" data-weapon="pulse">
-            <span class="slot-key">2</span>
-            <span class="slot-name">PULSE</span>
-            <span class="slot-ammo" data-ammo="pulse">24</span>
-            <span class="slot-reload"></span>
-          </button>
-          <button type="button" class="weapon-slot" data-weapon="scatter">
-            <span class="slot-key">3</span>
-            <span class="slot-name">SCAT</span>
-            <span class="slot-ammo" data-ammo="scatter">6</span>
-            <span class="slot-reload"></span>
-          </button>
-          <button type="button" class="weapon-slot" data-weapon="railgun">
-            <span class="slot-key">4</span>
-            <span class="slot-name">RAIL</span>
-            <span class="slot-ammo" data-ammo="railgun">1</span>
-            <span class="slot-reload"></span>
-          </button>
-          <button type="button" class="weapon-slot" data-weapon="smg">
-            <span class="slot-key">5</span>
-            <span class="slot-name">SMG</span>
-            <span class="slot-ammo" data-ammo="smg">36</span>
-            <span class="slot-reload"></span>
-          </button>
-        </div>
+    <button id="reloadBtn" type="button" class="hud-draggable ff-btn ff-reload" data-hud-id="reload" aria-label="Reload">
+      <span>RLD</span>
+    </button>
 
-        <div class="trigger-group">
-          <button id="shieldBtn" type="button" class="act-btn act-shield">SHD</button>
-          <button id="reloadBtn" type="button" class="act-btn act-reload">RLD</button>
-          <button id="fireBtn" type="button" class="act-btn act-fire">FIRE</button>
-        </div>
+    <button id="shieldBtn" type="button" class="hud-draggable ff-btn ff-shield" data-hud-id="shield" aria-label="Shield">
+      <span>SHD</span>
+    </button>
+
+    <!-- RIGHT SIDE BIG FREE FIRE SHOOT BUTTON (Draggable) -->
+    <button id="fireBtn" type="button" class="hud-draggable ff-btn ff-fire" data-hud-id="fire" aria-label="Shoot">
+      <svg viewBox="0 0 28 28" width="32" height="32" fill="currentColor" aria-hidden="true">
+        <path d="M14 2c2.2 0 4 3.4 4 7.5V18h-8V9.5C10 5.4 11.8 2 14 2zm-5 18h10v3.5H9V20zm1 5h8v1.5h-8V25z"/>
+      </svg>
+    </button>
+
+    <!-- COMPACT WEAPON QUICK BAR (Draggable) -->
+    <div id="weaponBar" class="hud-draggable ff-weapons" data-hud-id="weapons">
+      <button type="button" class="w-chip active" data-weapon="ak47"><span>AK</span><strong data-ammo="ak47">30</strong></button>
+      <button type="button" class="w-chip" data-weapon="pulse"><span>PLS</span><strong data-ammo="pulse">24</strong></button>
+      <button type="button" class="w-chip" data-weapon="scatter"><span>SCT</span><strong data-ammo="scatter">6</strong></button>
+      <button type="button" class="w-chip" data-weapon="railgun"><span>RL</span><strong data-ammo="railgun">1</strong></button>
+      <button type="button" class="w-chip" data-weapon="smg"><span>SMG</span><strong data-ammo="smg">36</strong></button>
+    </div>
+
+    <!-- BOTTOM SLIM HP / SHIELD BAR (Draggable) -->
+    <div id="hudVitals" class="hud-draggable ff-vitals" data-hud-id="vitals">
+      <div class="v-track"><div id="shieldBar" class="v-fill v-shield"></div></div>
+      <div class="v-track v-hp-track"><div id="hpBar" class="v-fill v-hp"></div></div>
+      <span class="v-nums"><strong id="hpText">100</strong> / <span id="shieldText">25</span></span>
+    </div>
+
+    <!-- HUD CUSTOMIZE EDIT TOOLBAR -->
+    <div id="hudEditBar" class="hud-edit-bar panel hidden">
+      <span class="edit-title">DRAG BUTTONS · <strong id="hudSelectedLabel">FIRE</strong></span>
+      <label class="edit-slider-wrap">
+        <span>SIZE</span>
+        <input id="hudSizeSlider" type="range" min="65" max="150" value="105" />
+        <strong id="hudSizeLabel">105%</strong>
+      </label>
+      <div class="edit-btns">
+        <button id="hudEditResetBtn" type="button" class="btn btn-outline btn-sm">Reset</button>
+        <button id="hudEditDoneBtn" type="button" class="btn btn-primary btn-sm">Save Layout</button>
       </div>
     </div>
   </div>
 
-  <!-- SCOREBOARD & ROOM MENU MODAL -->
+  <!-- SCOREBOARD & MENU MODAL -->
   <div id="scoreboardModal" class="overlay modal-overlay hidden">
-    <div class="modal-card glass-panel">
+    <div class="modal-card panel">
       <div class="modal-head">
         <div>
           <span class="eyebrow">ROOM <strong id="sbRoomCode">SOLO</strong></span>
-          <h2 id="sbTitle">AR SESSION MENU</h2>
+          <h2 id="sbTitle">MENU</h2>
         </div>
-        <button id="closeScoreboardBtn" type="button" class="icon-btn-sm" aria-label="Close">&times;</button>
+        <button id="closeScoreboardBtn" type="button" class="icon-btn-sm">&times;</button>
       </div>
 
       <div id="sbTeams" class="sb-teams hidden">
@@ -255,30 +238,102 @@
 
       <div id="sbSoloSummary" class="solo-summary">
         <div><span>KILLS</span><strong id="soloKillsVal">0</strong></div>
-        <div><span>HEADSHOTS</span><strong id="soloHeadshotsVal">0</strong></div>
+        <div><span>HEAD</span><strong id="soloHeadshotsVal">0</strong></div>
         <div><span>STREAK</span><strong id="soloStreakVal">0</strong></div>
       </div>
 
       <div class="modal-actions">
-        <button id="copyInviteBtn" type="button" class="btn btn-outline btn-sm mp-only hidden">Copy Invite</button>
+        <button id="customizeHudBtn" type="button" class="btn btn-secondary btn-sm">Customize HUD</button>
+        <button id="menuSettingsBtn" type="button" class="btn btn-outline btn-sm">Settings</button>
+        <button id="copyInviteBtn" type="button" class="btn btn-outline btn-sm mp-only hidden">Copy Code</button>
         <button id="switchTeamBtn" type="button" class="btn btn-outline btn-sm mp-only hidden">Switch Team</button>
-        <button id="addBotBtn" type="button" class="btn btn-outline btn-sm host-only hidden">+ Add Bot</button>
+        <button id="addBotBtn" type="button" class="btn btn-outline btn-sm host-only hidden">+ Bot</button>
         <button id="clearBotsBtn" type="button" class="btn btn-outline btn-sm host-only hidden">Clear Bots</button>
-        <button id="resetSoloBtn" type="button" class="btn btn-outline btn-sm solo-only">Reset Score</button>
-        <button id="leaveBtn" type="button" class="btn btn-danger btn-sm">Back to Lobby</button>
+        <button id="resetSoloBtn" type="button" class="btn btn-outline btn-sm solo-only">Reset</button>
+        <button id="leaveBtn" type="button" class="btn btn-danger btn-sm">Lobby</button>
       </div>
     </div>
   </div>
 
-  <!-- LEADERBOARD MODAL (Firestore) -->
+  <!-- SETTINGS MODAL (Performance / Android 7, Gun 3D/2D, AI, Motion Sensitivity, Server URL) -->
+  <div id="settingsModal" class="overlay modal-overlay hidden">
+    <div class="modal-card modal-sm panel">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">PERFORMANCE · MOTION · SERVER</span>
+          <h2>SETTINGS</h2>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="icon-btn-sm">&times;</button>
+      </div>
+
+      <div class="setting-group">
+        <span class="field-label">Graphics / Lag Fix (Android 7+)</span>
+        <div class="segmented" id="qualityPicker">
+          <button type="button" class="seg-btn active" data-quality="smooth">Smooth</button>
+          <button type="button" class="seg-btn" data-quality="balanced">Balanced</button>
+          <button type="button" class="seg-btn" data-quality="high">High</button>
+        </div>
+      </div>
+
+      <div class="setting-row-2">
+        <div class="setting-group">
+          <span class="field-label">Weapon View</span>
+          <div class="segmented" id="gunModePicker">
+            <button type="button" class="seg-btn active" data-gunmode="3d">3D AK-47</button>
+            <button type="button" class="seg-btn" data-gunmode="2d">2D Fast</button>
+          </div>
+        </div>
+        <div class="setting-group">
+          <span class="field-label">AI Person Detect</span>
+          <div class="segmented" id="aiTogglePicker">
+            <button type="button" class="seg-btn active" data-ai="1">ON</button>
+            <button type="button" class="seg-btn" data-ai="0">OFF</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="slider-head"><span class="field-label">Motion / Gyro Aim Sensitivity</span><strong id="gyroSensVal">1.2x</strong></div>
+        <input id="gyroSensSlider" type="range" min="0" max="30" value="12" />
+      </div>
+
+      <div class="setting-group">
+        <div class="slider-head"><span class="field-label">Scope Gyro Sensitivity</span><strong id="scopeSensVal">0.7x</strong></div>
+        <input id="scopeSensSlider" type="range" min="0" max="30" value="7" />
+      </div>
+
+      <div class="setting-group">
+        <span class="field-label">Tilt / Shake Reload Sensitivity</span>
+        <div class="segmented" id="reloadSensPicker">
+          <button type="button" class="seg-btn" data-rsens="off">Off</button>
+          <button type="button" class="seg-btn" data-rsens="soft">Soft</button>
+          <button type="button" class="seg-btn active" data-rsens="normal">Normal</button>
+          <button type="button" class="seg-btn" data-rsens="hard">Hard</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="field-label">Multiplayer Server URL</span>
+        <input id="serverUrlInput" type="text" placeholder="https://light-wars-zero-g.onrender.com" autocomplete="off" spellcheck="false" />
+      </div>
+
+      <div class="modal-actions">
+        <button id="openHudEditFromSettingsBtn" type="button" class="btn btn-secondary btn-sm">Customize HUD</button>
+        <button id="muteToggleSettingsBtn" type="button" class="btn btn-outline btn-sm">SFX: ON</button>
+        <button id="saveSettingsBtn" type="button" class="btn btn-primary btn-sm">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD MODAL -->
   <div id="leaderboardModal" class="overlay modal-overlay hidden">
-    <div class="modal-card glass-panel">
+    <div class="modal-card panel">
       <div class="modal-head">
         <div>
           <span class="eyebrow" id="lbSourceTag">FIRESTORE</span>
-          <h2>GLOBAL LEADERBOARD</h2>
+          <h2>LEADERBOARD</h2>
         </div>
-        <button id="closeLeaderboardBtn" type="button" class="icon-btn-sm" aria-label="Close">&times;</button>
+        <button id="closeLeaderboardBtn" type="button" class="icon-btn-sm">&times;</button>
       </div>
       <div class="lb-table-head"><span>#</span><span>Pilot</span><span>K</span><span>HS</span><span>W</span></div>
       <div id="lbList" class="lb-list"></div>
@@ -288,31 +343,10 @@
     </div>
   </div>
 
-  <!-- SERVER URL SETTINGS MODAL (for Capacitor APK) -->
-  <div id="settingsModal" class="overlay modal-overlay hidden">
-    <div class="modal-card modal-sm glass-panel">
-      <div class="modal-head">
-        <div>
-          <span class="eyebrow">APK / MULTIPLAYER</span>
-          <h2>BACKEND SERVER URL</h2>
-        </div>
-        <button id="closeSettingsBtn" type="button" class="icon-btn-sm" aria-label="Close">&times;</button>
-      </div>
-      <p class="modal-note">
-        Enter your deployed HTTPS Render/Railway URL so the Android APK connects to live multiplayer rooms &amp; Firebase Firestore.
-      </p>
-      <input id="serverUrlInput" type="text" placeholder="https://light-wars-zero-g.onrender.com" autocomplete="off" spellcheck="false" />
-      <div class="modal-actions">
-        <button id="clearServerUrlBtn" type="button" class="btn btn-outline btn-sm">Reset Default</button>
-        <button id="saveServerUrlBtn" type="button" class="btn btn-primary btn-sm">Save &amp; Connect</button>
-      </div>
-    </div>
-  </div>
-
   <!-- MATCH END OVERLAY -->
   <div id="matchEndOverlay" class="overlay modal-overlay hidden">
-    <div class="modal-card modal-sm glass-panel text-center">
-      <span class="eyebrow">MATCH SAVED TO DATABASE</span>
+    <div class="modal-card modal-sm panel text-center">
+      <span class="eyebrow">MATCH COMPLETE</span>
       <h2 id="matchEndTitle" class="me-title">TEAM CYAN WINS</h2>
       <div class="me-scores">
         <span class="me-cyan"><small>CYAN</small> <strong id="meScoreCyan">0</strong></span>
@@ -328,7 +362,6 @@
     </div>
   </div>
 
-  <!-- Local Socket.io client bundle (works inside both Web & Capacitor Android APK!) -->
   <script src="vendor/socket.io.min.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>

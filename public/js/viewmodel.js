@@ -171,11 +171,8 @@ export class WeaponViewmodel {
     ctx.rotate(angle);
     ctx.scale(scale, scale);
 
-    // Subtle ground glow shadow so the weapon stands out vividly over bright or dark cameras
+    // Clean shadow-free fast draw for maximum FPS on Android 7+
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 8;
 
     let muzzleLocal = { x: -245, y: -32 };
     if (weapon === 'ak47') {
